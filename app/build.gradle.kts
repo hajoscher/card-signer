@@ -49,6 +49,7 @@ dependencies {
     implementation(libs.jmrtd)
     implementation(libs.scuba.android)
     implementation(libs.bouncycastle.prov)
+    implementation(libs.bouncycastle.util)
 
     // The computer's QR code: CameraX and zxing, no Google Play services
     implementation(libs.camera.camera2)
