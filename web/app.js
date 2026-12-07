@@ -1,7 +1,8 @@
 /*
- * The demo page (mocks D1–D3): choose a PDF, place the stamp on its page (pdf.js draws it), scan
- * the code with Card Signer, then connect, sign, download. Everything happens in this browser;
- * nothing is sent anywhere but to the phone.
+ * The demo page (mocks D1–D3): choose a PDF, then on one screen: place the stamp on its page
+ * (pdf.js draws it), OK, scan the code with Card Signer while the browser's list looks for the
+ * phone, sign, and see and download the signed PDF. Everything happens in this browser; nothing
+ * is sent anywhere but to the phone.
  * Licence: EUPL-1.2.
  */
 const CardSignerApp = (() => {
@@ -17,7 +18,9 @@ const CardSignerApp = (() => {
   const SHEET = { w: 340, h: 440 }; // the preview's frame, in CSS pixels: every page fits inside
 
   const state = {
-    bluetooth: null, file: null, bytes: null, pages: 0, fields: [], handshake: null, codeTimer: null, session: null, result: null,
+    bluetooth: null, file: null, bytes: null, pages: 0, fields: [], handshake: null, codeAt: 0, session: null,
+    phase: 'place', // 'place': the box can move; 'scan', 'sign': it's fixed; 'done': the signed PDF is shown
+    attempt: 0,     // each OK or Connect: a chooser that answers after the person went back is ignored
     pdf: null,      // pdf.js document, or null when the preview can't be drawn
     view: 0,        // the page shown
     viewport: null, // pdf.js viewport of the page shown
@@ -60,9 +63,9 @@ const CardSignerApp = (() => {
   }
 
   function choose() {
-    stopCode();
+    state.attempt++;
     if (state.pdf) state.pdf.loadingTask.destroy(); // frees the worker's copy
-    state.file = state.bytes = state.result = state.pdf = state.viewport = null;
+    state.file = state.bytes = state.pdf = state.viewport = state.handshake = null;
     if (!state.bluetooth) {
       const ua = navigator.userAgent;
       const linuxChrome = /Linux/.test(ua) && !/Android/.test(ua) && /Chrome\//.test(ua);
@@ -94,12 +97,12 @@ const CardSignerApp = (() => {
       info = await P.inspect(bytes);
       Object.assign(state, { file, bytes, pages: info.pages, fields: info.fields });
     } catch (e) {
-      return stopped(e, false);
+      return stopped(e);
     }
     state.pdf = await loadPreview(state.bytes);
     state.place = await defaultPlace();
     state.view = state.place && state.place.page >= 0 ? state.place.page : state.place?.field ? fieldNamed(state.place.field).page : state.pages - 1;
-    await ready();
+    work();
   }
 
   // ── The preview (pdf.js, only to draw pages) ──
@@ -161,7 +164,8 @@ const CardSignerApp = (() => {
     canvas.style.width = `${viewport.width}px`;
     canvas.style.height = `${viewport.height}px`;
     try {
-      await page.render({ canvas, viewport, transform: dpr === 1 ? null : [dpr, 0, 0, dpr, 0, 0] }).promise;
+      // Every annotation's appearance, signatures included: the page as it prints.
+      await page.render({ canvas, viewport, annotationMode: pdfjs.AnnotationMode.ENABLE, transform: dpr === 1 ? null : [dpr, 0, 0, dpr, 0, 0] }).promise;
     } catch (e) {
       console.warn('Page not drawn:', e);
     }
@@ -201,16 +205,17 @@ const CardSignerApp = (() => {
   function drawBoxes() {
     const layer = $('#boxes');
     if (!layer || !state.viewport) return;
-    const shown = shownPlace();
-    const others = state.fields.filter(f => f.page === state.view && !(shown && shown.field === f));
+    const shown = state.phase === 'done' ? null : shownPlace(), fixed = state.phase !== 'place';
+    $('#stage').classList.toggle('fixed', fixed);
+    const others = fixed ? [] : state.fields.filter(f => f.page === state.view && !(shown && shown.field === f));
     layer.innerHTML = others.map(f => {
       const [x0, y0, x1, y1] = toView(state.viewport, f.rect);
       return `<button class="field" data-field="${esc(f.name)}" style="left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px" title="Sign here instead">${esc(f.name)}</button>`;
-    }).join('') + (shown ? `<div class="stamp${shown.field ? ' in-field' : ''}" id="stamp" tabindex="0" role="group" aria-label="Your signature stamp. Arrow keys move it, Delete removes it."
+    }).join('') + (shown ? `<div class="stamp${shown.field ? ' in-field' : ''}${fixed ? ' fixed' : ''}" id="stamp" ${fixed ? '' : 'tabindex="0" '}role="group" aria-label="${fixed ? 'Your signature stamp' : 'Your signature stamp. Arrow keys move it, Delete removes it.'}"
         style="left:${shown.rect[0]}px;top:${shown.rect[1]}px;width:${shown.rect[2] - shown.rect[0]}px;height:${shown.rect[3] - shown.rect[1]}px">
         ${stampText(shown.rect)}
-        <button class="bin" id="bin" title="No visible stamp" aria-label="No visible stamp"><svg aria-hidden="true"><use href="#i-trash"/></svg></button>
-        ${shown.field ? '' : ['tl', 'tr', 'bl', 'br'].map(c => `<b class="hd ${c}" data-corner="${c}"></b>`).join('')}
+        ${fixed ? '' : `<button class="bin" id="bin" title="No visible stamp" aria-label="No visible stamp"><svg aria-hidden="true"><use href="#i-trash"/></svg></button>
+        ${shown.field ? '' : ['tl', 'tr', 'bl', 'br'].map(c => `<b class="hd ${c}" data-corner="${c}"></b>`).join('')}`}
       </div>` : '');
     layer.querySelectorAll('.field').forEach(b => b.addEventListener('click', e => {
       e.stopPropagation();
@@ -218,7 +223,7 @@ const CardSignerApp = (() => {
       drawBoxes();
     }));
     const stamp = $('#stamp');
-    if (stamp) {
+    if (stamp && !fixed) {
       $('#bin').addEventListener('pointerdown', e => e.stopPropagation());
       $('#bin').addEventListener('click', e => { e.stopPropagation(); state.place = null; drawBoxes(); });
       stamp.addEventListener('pointerdown', startDrag);
@@ -232,17 +237,23 @@ const CardSignerApp = (() => {
     if (!el) return;
     const p = state.place, shown = shownPlace();
     const fieldsHere = state.fields.length;
+    const onPage = p ? (p.field ? fieldNamed(p.field)?.page : p.page) + 1 : 0;
+    if (state.phase === 'done') { el.textContent = 'The signed PDF, as you download it.'; return; }
+    if (state.phase !== 'place') {
+      el.textContent = !p ? 'No visible stamp: the signature is in the file only.' : shown ? 'Your signature goes here.' : onPage > 0 ? `Your signature goes on page ${onPage}.` : 'Your signature goes at the bottom right of the last page.';
+      return;
+    }
     el.textContent = !state.pdf
       ? (p && p.field ? `No preview in this browser. The signature goes in the form’s field “${p.field}”.` : 'No preview in this browser. The stamp goes at the bottom right of the last page.')
       : !p ? 'No visible stamp: the signature is in the file only. Click the page to place one.'
-        : !shown ? `Your stamp is on page ${(p.field ? fieldNamed(p.field).page : p.page) + 1}. Click this page to move it here.`
+        : !shown ? `Your stamp is on page ${onPage}. Click this page to move it here.`
           : shown.field ? (fieldsHere > 1 ? `This PDF has signature fields. The signature goes in “${shown.field.name}”; click another to use it.` : `The signature goes in the form’s field “${shown.field.name}”. Drag it to place it elsewhere.`)
             : 'Drag the box to move it, pull a corner to resize it.';
   }
 
   /** A click on the page itself: put the stamp there, when it isn't on this page already. */
   function pageClick(e) {
-    if (!state.viewport || shownPlace() || e.target.closest('.field, .stamp')) return;
+    if (state.phase !== 'place' || !state.viewport || shownPlace() || e.target.closest('.field, .stamp')) return;
     const r = $('#stage').getBoundingClientRect(), scale = state.viewport.scale;
     const w = STAMP.w * scale, h = STAMP.h * scale;
     const x = Math.min(Math.max(e.clientX - r.left - w / 2, 0), r.width - w);
@@ -321,58 +332,76 @@ const CardSignerApp = (() => {
 
   async function newCode() {
     state.handshake = await L.Handshake.create(location.hostname || 'This computer');
-    const box = $('#qr');
-    if (box) box.innerHTML = Q.svg(state.handshake.qrText(), 'Code for Card Signer');
+    state.codeAt = Date.now();
   }
 
-  function stopCode() {
-    clearInterval(state.codeTimer);
-    state.codeTimer = null;
-  }
+  // ── One screen: the PDF on the left, the steps on the right ──
+  const title = () => `<h1>${esc(state.file.name)} <span class="meta">· ${state.pages} ${state.pages === 1 ? 'page' : 'pages'}</span></h1>`;
 
-  /** Step 1: the page with the stamp, and the code. A new code every 2 minutes, until the person says it's scanned. */
-  async function ready() {
-    show(`<h1>${esc(state.file.name)} <span class="meta">· ${state.pages} ${state.pages === 1 ? 'page' : 'pages'}</span></h1>
+  function work() {
+    show(`${title()}
       <div class="split">
         <div class="viewer">
           ${state.pdf ? `<div class="pager"><button id="prev" aria-label="Previous page">${icon('back')}</button><span id="pageno">Page ${state.view + 1} of ${state.pages}</span><button id="next" aria-label="Next page">${icon('next')}</button></div>
           <div class="sheet" id="sheet"><div class="stage" id="stage"><div class="boxes" id="boxes"></div></div></div>` : '<div id="sheet"></div>'}
           <p class="hint" id="hint" aria-live="polite"></p>
         </div>
-        <div class="side">
-          <div class="qr" id="qr"></div>
-          <p>Open <b>Card Signer</b> on your phone and scan this code.</p>
-          <div class="buttons"><button class="primary" id="scanned">I’ve scanned it</button>
-            <button class="text" id="other">Choose another PDF</button></div>
-        </div>
+        <div class="side" id="side" aria-live="polite"></div>
       </div>`, true);
     if (state.pdf) {
       $('#prev').addEventListener('click', () => turnPage(-1));
       $('#next').addEventListener('click', () => turnPage(1));
       $('#stage').addEventListener('click', pageClick);
     }
-    $('#scanned').addEventListener('click', connectStep);
-    $('#other').addEventListener('click', choose);
     drawPage();
-    await newCode();
-    stopCode();
-    state.codeTimer = setInterval(newCode, CODE_LIFETIME_MS); // a code is good for 2 minutes
+    placeStep();
   }
 
-  /** Step 2: the phone has the code and waits; the browser's chooser finds it by that code. */
-  function connectStep() {
-    stopCode(); // the phone holds this code now: a new one would not find it
-    show(`<h1>${esc(state.file.name)} <span class="meta">· ${state.pages} ${state.pages === 1 ? 'page' : 'pages'}</span></h1>
-      <p>Your phone is waiting for this computer. Keep Card Signer open.</p>
-      <p>The browser then lists one device, perhaps as “Unknown or unsupported device”: pick it and press <b>Pair</b>.</p>
-      <div class="buttons"><button class="primary" id="connect">Connect to my phone</button>
-        <button class="text" id="again">Show the code again</button></div>`);
-    $('#connect').addEventListener('click', run);
-    $('#again').addEventListener('click', ready);
+  function side(html) {
+    $('#side').innerHTML = html;
+  }
+
+  /** 1: place the signature, then OK. */
+  function placeStep() {
+    state.phase = 'place';
+    state.attempt++;
+    drawBoxes();
+    hint();
+    side(`<p class="step"><span>1</span>Place your signature</p>
+      <p>Drag the box where your signature should go${state.fields.length ? ', or click one of the form’s fields' : ''}. The bin on the box leaves the signature out of sight.</p>
+      <div class="buttons"><button class="primary" id="ok">OK</button><button class="text" id="other">Choose another PDF</button></div>`);
+    $('#ok').addEventListener('click', ok);
+    $('#other').addEventListener('click', choose);
+  }
+
+  /** OK: the box is fixed, the code appears, and the browser's list starts looking for the phone (this click opens it). */
+  async function ok() {
+    state.phase = 'scan';
+    drawBoxes();
+    hint();
+    await newCode();
+    scanStep(false);
+    connect(++state.attempt);
+  }
+
+  /** 2: the code; the browser's list is open, or was closed ([closed]). */
+  function scanStep(closed) {
+    side(`<p class="step"><span>2</span>Scan this with Card Signer</p>
+      <div class="qr big" id="qr">${Q.svg(state.handshake.qrText(), 'Code for Card Signer')}</div>
+      ${closed
+        ? '<p>The browser’s list was closed before your phone was picked.</p>'
+        : '<p class="fine">Your browser’s list is looking for your phone already. When it appears (perhaps as “Unknown or unsupported device”), pick it and press <b>Pair</b>.</p>'}
+      <div class="buttons">${closed ? '<button class="primary" id="connect">Connect to my phone</button>' : ''}<button class="text" id="change">Change the place</button></div>`);
+    $('#change').addEventListener('click', placeStep);
+    $('#connect')?.addEventListener('click', async () => {
+      if (Date.now() - state.codeAt > CODE_LIFETIME_MS) await newCode(); // an old code: a fresh one to scan
+      scanStep(false);
+      connect(++state.attempt);
+    });
   }
 
   function progress(steps, now) {
-    show(`<h1>Sign ${esc(state.file.name)}</h1>
+    side(`<p class="step"><span>3</span>Sign on your phone</p>
       <ul class="steps">${steps.map(s => `<li>${icon('check')}${esc(s)}</li>`).join('')}${now ? `<li class="now">${esc(now)}</li>` : ''}</ul>
       ${now && steps.length === 1 ? '<p>Check the document on your phone, then type your card number (CAN) and PIN, and hold the card to the phone.</p>' : ''}
       ${now && steps.length === 2 ? '<p>Keep the card still on the phone.</p>' : ''}
@@ -380,17 +409,19 @@ const CardSignerApp = (() => {
     $('#cancel').addEventListener('click', cancel);
   }
 
-  async function run() {
-    stopCode();
+  async function connect(attempt) {
     const handshake = state.handshake;
     let link;
     try {
-      link = await L.bluetooth(handshake); // the browser's chooser
+      link = await L.bluetooth(handshake); // the browser's list: open from the click until a phone is picked
     } catch (e) {
-      if (e && e.name === 'NotFoundError') return connectStep(); // the chooser was closed: the phone still waits
+      if (attempt !== state.attempt) return;
+      if (e && e.name === 'NotFoundError') return scanStep(true); // closed: the phone still waits
       return stopped(e);
     }
+    if (attempt !== state.attempt) { link.transport.close(); return; } // the person went back meanwhile
     try {
+      state.phase = 'sign';
       progress([], 'Connecting…');
       const session = state.session = await L.connect(link, handshake);
       progress(['Phone connected'], 'Waiting for your card…');
@@ -406,7 +437,7 @@ const CardSignerApp = (() => {
       });
       await session.finish().catch(() => {}); // the signature is made; a missed "done" changes nothing
       state.session = null;
-      done(result, issuer, when);
+      await done(result, issuer, when);
     } catch (e) {
       if (state.cancelled) { state.cancelled = false; return; } // Cancel closed the link: its screen is up already
       if (state.session) await state.session.abort(e instanceof L.LinkError ? e.code : 'bad_message');
@@ -420,14 +451,16 @@ const CardSignerApp = (() => {
     const s = state.session;
     state.session = null;
     state.cancelled = true;
-    ready();
+    placeStep();
     if (s) await s.abort('declined');
   }
 
-  function done(result, issuer, when) {
+  /** Done: the signed PDF takes the original's place on the left. */
+  async function done(result, issuer, when) {
+    state.phase = 'done';
     const name = state.file.name.replace(/\.pdf$/i, '') + ' (signed).pdf';
     const url = URL.createObjectURL(new Blob([result.pdf], { type: 'application/pdf' }));
-    show(`<div class="banner ok">${icon('check')}<span><b>Signed with your card.</b></span></div>
+    side(`<div class="banner ok">${icon('check')}<span><b>Signed with your card.</b></span></div>
       <div class="rows">
         <div><span>File</span><span>${esc(name)}</span></div>
         <div><span>Certificate from</span><span>${esc(issuer)}</span></div>
@@ -437,13 +470,29 @@ const CardSignerApp = (() => {
         <button class="text" id="again">Sign another</button></div>
       <p class="fine">No timestamp: this page works without a server, so the signing time comes from this computer’s clock. To add another signature, sign the downloaded file again.</p>`);
     $('#again').addEventListener('click', () => { URL.revokeObjectURL(url); choose(); });
+    const signed = await loadPreview(result.pdf);
+    if (signed && state.phase === 'done') {
+      state.pdf.loadingTask.destroy();
+      state.pdf = signed;
+      drawPage();
+    } else hint();
   }
 
-  function stopped(e, retry = true) {
-    show(`<div class="banner bad">${icon('alert')}<span><b>Stopped.</b> ${esc(explain(e))}</span></div>
-      ${e instanceof L.LinkError && e.code === 'wrong_pin' ? '<p>Each failed try counts on the card. Check the PIN before trying again.</p>' : ''}
-      <div class="buttons">${retry && state.file ? '<button class="primary" id="retry">Try again</button>' : ''}<button class="text" id="back">${retry && state.file ? 'Cancel' : 'Choose a PDF'}</button></div>`);
-    $('#retry')?.addEventListener('click', ready);
+  /** What went wrong: on the right when the PDF is open, else on its own. */
+  function stopped(e) {
+    const message = `<div class="banner bad">${icon('alert')}<span><b>Stopped.</b> ${esc(explain(e))}</span></div>
+      ${e instanceof L.LinkError && e.code === 'wrong_pin' ? '<p>Each failed try counts on the card. Check the PIN before trying again.</p>' : ''}`;
+    if (!$('#side') || !state.file) {
+      show(`${message}<div class="buttons"><button class="text" id="back">Choose a PDF</button></div>`);
+      $('#back').addEventListener('click', choose);
+      return;
+    }
+    state.phase = 'place'; // the box can move again; the next OK makes a new code
+    state.attempt++;
+    drawBoxes();
+    hint();
+    side(`${message}<div class="buttons"><button class="primary" id="retry">Try again</button><button class="text" id="back">Choose another PDF</button></div>`);
+    $('#retry').addEventListener('click', ok);
     $('#back').addEventListener('click', choose);
   }
 
@@ -453,5 +502,5 @@ const CardSignerApp = (() => {
   }
 
   if (typeof document !== 'undefined') start();
-  return { explain, state, show, choose, ready, connectStep, progress, done, stopped };
+  return { explain, state, show, choose, work, placeStep, ok, progress, done, stopped };
 })();
