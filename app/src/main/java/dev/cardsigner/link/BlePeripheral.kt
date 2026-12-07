@@ -22,14 +22,16 @@ import android.util.Log
 import java.util.UUID
 
 /**
- * The phone as a Bluetooth LE peripheral for one session: it advertises [serviceUuid] (made from
+ * The phone as a Bluetooth LE peripheral for one session: it advertises [advertUuid] (made from
  * the scanned code), takes one computer, and moves whole messages (framed, see [frame]).
  *
- * Writes to [Protocol.TO_PHONE] come from the computer; [Protocol.TO_COMPUTER] notifies it.
+ * The GATT table is the same every session: the service [Protocol.SERVICE] with
+ * [Protocol.TO_PHONE] (the computer writes; long writes too, which browsers use for anything
+ * larger than a packet) and [Protocol.TO_COMPUTER] (notifies the computer).
  * Everything runs on one thread. The caller holds the Bluetooth permissions.
  */
 @SuppressLint("MissingPermission")
-class BlePeripheral(private val context: Context, private val serviceUuid: UUID, private val listener: Listener) {
+class BlePeripheral(private val context: Context, private val advertUuid: UUID, private val listener: Listener) {
 
     interface Listener {
         /** The computer connected and listens: the first message can go. */
@@ -48,6 +50,7 @@ class BlePeripheral(private val context: Context, private val serviceUuid: UUID,
     private var closed = false
     private var pieceSize = 20 // until the MTU is known: 23 − 3
     private val reassembler = Reassembler()
+    private val longWrite = LongWrite()
     private val queue = ArrayDeque<ByteArray>()
     private var sending = false
     private val afterSent = mutableListOf<() -> Unit>()
@@ -58,7 +61,7 @@ class BlePeripheral(private val context: Context, private val serviceUuid: UUID,
         if (!adapter.isEnabled) return@post close("bluetooth_off")
         val s = manager.openGattServer(context, callback) ?: return@post close("no_bluetooth")
         server = s
-        val service = BluetoothGattService(serviceUuid, BluetoothGattService.SERVICE_TYPE_PRIMARY)
+        val service = BluetoothGattService(Protocol.SERVICE, BluetoothGattService.SERVICE_TYPE_PRIMARY)
         service.addCharacteristic(
             BluetoothGattCharacteristic(Protocol.TO_PHONE, BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE),
         )
@@ -91,8 +94,8 @@ class BlePeripheral(private val context: Context, private val serviceUuid: UUID,
             .setConnectable(true)
             .setTimeout(0)
             .build()
-        // Only the session's service UUID: no device name, nothing that follows the phone around.
-        val data = AdvertiseData.Builder().addServiceUuid(ParcelUuid(serviceUuid)).setIncludeDeviceName(false).setIncludeTxPowerLevel(false).build()
+        // Only the session's UUID: no device name, nothing that follows the phone around.
+        val data = AdvertiseData.Builder().addServiceUuid(ParcelUuid(advertUuid)).setIncludeDeviceName(false).setIncludeTxPowerLevel(false).build()
         advertiser.startAdvertising(settings, data, advertising)
     }
 
@@ -165,9 +168,21 @@ class BlePeripheral(private val context: Context, private val serviceUuid: UUID,
             d: BluetoothDevice, requestId: Int, characteristic: BluetoothGattCharacteristic,
             preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray?,
         ) {
-            val ok = d == device && characteristic.uuid == Protocol.TO_PHONE && !preparedWrite && offset == 0 && value != null
-            if (responseNeeded) server?.sendResponse(d, requestId, if (ok) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE, 0, null)
-            if (ok) handler.post { if (!closed) reassembler.feed(value!!).forEach(listener::onMessage) }
+            val ok = d == device && characteristic.uuid == Protocol.TO_PHONE && value != null &&
+                if (preparedWrite) synchronized(longWrite) { longWrite.add(offset, value!!) } else offset == 0
+            // A prepared write is answered with its offset and value, which the computer checks.
+            if (responseNeeded) server?.sendResponse(
+                d, requestId, if (ok) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE,
+                if (preparedWrite) offset else 0, if (preparedWrite && ok) value else null,
+            )
+            if (ok && !preparedWrite) handler.post { if (!closed) reassembler.feed(value!!).forEach(listener::onMessage) }
+        }
+
+        override fun onExecuteWrite(d: BluetoothDevice, requestId: Int, execute: Boolean) {
+            val value = synchronized(longWrite) { longWrite.finish() }
+            val ok = d == device
+            server?.sendResponse(d, requestId, if (ok) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE, 0, null)
+            if (ok && execute && value != null) handler.post { if (!closed) reassembler.feed(value).forEach(listener::onMessage) }
         }
 
         override fun onDescriptorWriteRequest(

@@ -38,7 +38,14 @@ object Protocol {
     const val MAX_NAME = 32
     const val MAX_SIGNATURES = 20
 
-    /** The GATT characteristics, the same in every session (the service UUID is not). */
+    /**
+     * The GATT service, the same in every session, so a computer's cached GATT table of an
+     * earlier session still fits (BlueZ and browsers cache it per phone address; a browser can't
+     * clear it). The per-session UUID ([advertUuid]) is only advertised, to be found.
+     */
+    val SERVICE: UUID = UUID.fromString("acfb1872-a94c-42c2-9f76-b3eee2e944ac")
+
+    /** The GATT characteristics, the same in every session. */
     val TO_PHONE: UUID = UUID.fromString("90e1d2f2-7e2b-47e6-96ad-288d317bc360")
     val TO_COMPUTER: UUID = UUID.fromString("07345a7a-6d10-4787-b04a-0edb6f074530")
 
