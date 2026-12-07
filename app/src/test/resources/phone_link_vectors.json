@@ -1,5 +1,5 @@
 {
-  "about": "Card Signer protocol v1 test values (docs/PHONE_SIGNER_SPEC.md). Private keys are scalars in hex; all else hex or text.",
+  "about": "Card Signer protocol v1 test values (docs/PROTOCOL.md). Private keys are scalars in hex; all else hex or text.",
   "computer_private": "0e098c46969d67bdb4caca9ca7c20930a003adc7df69716ef9ce5aad72d17f4d",
   "phone_private": "5cd4a7368e006e65393b12a4831151226178830e985faf1005de59420277a3c7",
   "secret": "780f0af6933f141deff5cb6654652940",

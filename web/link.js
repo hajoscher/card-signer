@@ -1,7 +1,7 @@
 /*
  * The computer's side of the Card Signer protocol, for a web page (WebCrypto, Web Bluetooth).
- * The same protocol as the app's (docs/PROTOCOL.md); tests/link.test.js checks it against the
- * shared test values in tests/phone_link_vectors.json.
+ * The protocol is docs/PROTOCOL.md; tests/link.test.js checks this against its fixed test
+ * values in tests/phone_link_vectors.json, which the phone's tests use too.
  *
  * - the QR code's text: this page's one-time P-256 key, a 16-byte secret, the computer's name
  * - the UUID the phone advertises, made from the secret

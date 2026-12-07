@@ -15,8 +15,8 @@ import java.security.spec.ECPrivateKeySpec
 import java.util.Base64
 
 /**
- * The phone's side against the computer's: the fixed values from the reference
- * tests/phone_link_vectors.json (copied to src/test/resources), and the phone's rules.
+ * The phone's side against the computer's: the protocol's fixed values
+ * (src/test/resources/phone_link_vectors.json, also used by web/tests), and the phone's rules.
  */
 class ProtocolTest {
     private val v = JSONObject(javaClass.getResource("/phone_link_vectors.json")!!.readText())

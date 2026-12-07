@@ -6,7 +6,7 @@
  * - reads classic and compressed cross-reference sections (xref streams, object streams)
  * - keeps every earlier byte: earlier signatures stay valid
  * - CMS SignedData with content type, message digest and signing-certificate-v2 attributes;
- *   the PSS salt length is measured from the card's signature, as other card signing tools do
+ *   the PSS salt length is measured from the card's signature
  * - no timestamp: a page on its own can't reach a timestamp server (no CORS)
  *
  * tests/pdf-sign.test.js signs test PDFs with the debug test key, and tests/check_signed.py
