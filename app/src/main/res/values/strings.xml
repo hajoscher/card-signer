@@ -1,4 +1,140 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Card Signer</string>
+
+    <string name="common_back">Back</string>
+    <string name="common_close">Close</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_continue">Continue</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_done">Done</string>
+    <string name="common_try_again">Try again</string>
+
+    <!-- S1 -->
+    <string name="home_title">Sign with your ID card</string>
+    <string name="home_body">When your computer shows a code to sign a document, scan it here. Your card and this phone do the signing.</string>
+    <string name="home_scan">Scan the computer\'s code</string>
+    <string name="home_recent">Recent</string>
+    <plurals name="home_recent_line">
+        <item quantity="one">%1$d signature · for %2$s</item>
+        <item quantity="other">%1$d signatures · for %2$s</item>
+    </plurals>
+    <string name="home_no_internet">This app has no internet access.</string>
+    <string name="home_settings">Settings</string>
+
+    <!-- S2 -->
+    <string name="scan_title">Scan the code</string>
+    <string name="scan_point">Point at the code on your computer</string>
+    <string name="scan_by_itself">It scans by itself</string>
+    <string name="scan_light">Light</string>
+    <string name="scan_light_off">Light off</string>
+    <string name="scan_camera_allow">Allow the camera to scan the computer\'s code.</string>
+    <string name="scan_camera_denied">The camera is off for this app. Turn it on in the phone\'s settings to scan the code.</string>
+    <string name="scan_phone_settings">Phone settings</string>
+    <string name="scan_not_ours">That isn\'t a Card Signer code. Scan the code your computer shows.</string>
+
+    <!-- S4 -->
+    <string name="sign_title">Sign for a computer</string>
+    <string name="sign_step_of">%1$d of %2$d</string>
+    <string name="sign_connecting">Waiting for the computer…</string>
+    <string name="sign_connected">Connected over Bluetooth</string>
+    <plurals name="sign_pages">
+        <item quantity="one">%1$d page · from %2$s</item>
+        <item quantity="other">%1$d pages · from %2$s</item>
+    </plurals>
+    <string name="sign_from">from %1$s</string>
+    <string name="sign_signatures">Signatures</string>
+    <string name="sign_with">With</string>
+    <string name="sign_with_card">Your ID card</string>
+    <string name="sign_check_on_computer">Check the document on the computer\'s screen: this phone only gets its name.</string>
+    <string name="sign_with_my_card">Sign with my card</string>
+    <string name="sign_decline">Decline</string>
+
+    <!-- CAN, PIN (S5, S5b) -->
+    <string name="can_title">Enter your card number</string>
+    <string name="can_body">The 6 digits at the bottom right of the front of your card (CAN). {app} doesn\'t keep it.</string>
+    <string name="can_wrong">The card didn\'t accept this number. Check the 6 digits on the front.</string>
+    <string name="pin_title">Enter your signature PIN</string>
+    <string name="pin_body">The card\'s PIN for signing, 6 to 8 digits.</string>
+    <string name="pin_for_n">For signature %1$d of %2$d.</string>
+    <string name="pin_once_for_n">Once, for all %1$d signatures.</string>
+    <string name="pin_hint">After 3 wrong tries the card locks it.</string>
+    <string name="pin_wrong_title">The card said: wrong PIN.</string>
+    <string name="pin_tries_left">%1$d tries left.</string>
+    <string name="pin_try_left">1 try left. Don\'t guess.</string>
+    <string name="pin_unsure_title">No clear answer from the card.</string>
+    <string name="pin_unsure_body">It may have counted this try. Check your PIN before you enter it again.</string>
+    <string name="pin_resume">Signatures 1 to %1$d are with the computer. Enter the PIN to go on.</string>
+
+    <!-- S6 -->
+    <string name="tap_title">Hold your card to the back of the phone</string>
+    <string name="tap_body_one">Keep it still until the signature is done.</string>
+    <string name="tap_body_n">Keep it still until all signatures are done.</string>
+    <string name="tap_found">Card found</string>
+    <string name="tap_certificate">Certificate sent to the computer</string>
+    <string name="tap_signature_n">Signature %1$d of %2$d</string>
+
+    <!-- S7 -->
+    <string name="done_title">Signed</string>
+    <plurals name="done_banner">
+        <item quantity="one">%2$s has your signature and finishes the PDF.</item>
+        <item quantity="other">%2$s has your %1$d signatures and finishes the PDF.</item>
+    </plurals>
+    <string name="done_document">Document</string>
+    <string name="done_signatures">Signatures</string>
+    <string name="done_qualified">%1$d, qualified</string>
+    <string name="done_advanced">%1$d, advanced</string>
+    <string name="done_issuer">Certificate from</string>
+    <string name="done_closed">The Bluetooth link is closed. Nothing else was kept on this phone.</string>
+
+    <!-- S8–S11 and card problems -->
+    <string name="bt_off_title">Bluetooth is off</string>
+    <string name="bt_off_body">It\'s how this phone talks to your computer. Only the computer whose code you scanned can connect.</string>
+    <string name="bt_turn_on">Turn on Bluetooth</string>
+    <string name="bt_denied_body">Card Signer needs \"Nearby devices\" to talk to your computer. Allow it in the phone\'s settings.</string>
+    <string name="not_found_title">Your computer didn\'t connect</string>
+    <string name="not_found_body">Is Bluetooth on there, and is it within a few metres? The code is still waiting on its screen for 2 minutes.</string>
+    <string name="scan_new_code">Scan a new code</string>
+    <string name="lost_title">The computer went out of reach</string>
+    <string name="lost_body_none">No signature was made. Start again on the computer.</string>
+    <string name="lost_body_some">Signature %1$d of %2$d was sent; the others weren\'t made. Start again on the computer: it saved what it has.</string>
+    <string name="wrong_computer_title">That wasn\'t your computer</string>
+    <string name="wrong_computer_body">A device connected without the computer\'s key. It got nothing. Scan a new code.</string>
+    <string name="stopped_title">The computer stopped</string>
+    <string name="stopped_declined">You declined. The computer was told.</string>
+    <string name="stopped_body">It ended the signing (%1$s). Nothing more was signed.</string>
+    <string name="moved_title">The card moved away</string>
+    <string name="moved_body">Hold it still against the middle of the phone\'s back, then try again.</string>
+    <string name="no_key_title">This card can\'t sign</string>
+    <string name="no_key_body">It has no signing key Card Signer can use. Maltese ID and residence cards have one.</string>
+    <string name="other_card_title">That\'s a different card</string>
+    <string name="other_card_body">The first signatures were made with another card. Use the same card to go on. No PIN was sent.</string>
+    <string name="locked_title">Signature PIN locked</string>
+    <string name="locked_body">After 3 wrong tries the card locked it. Your card still works as ID. Only the office that issued your card (Identità in Malta) can unlock it or send a new PIN.</string>
+    <string name="other_title">Signing stopped</string>
+    <string name="other_body">Something went wrong between the card, this phone and the computer. Start again on the computer.</string>
+
+    <!-- S12, S13 -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_uses">What this app can use</string>
+    <string name="perm_nfc">NFC</string>
+    <string name="perm_nfc_body">To read your ID card when you hold it to the phone.</string>
+    <string name="perm_bt">Nearby devices</string>
+    <string name="perm_bt_body">To talk to the computer whose code you scanned.</string>
+    <string name="perm_camera">Camera</string>
+    <string name="perm_camera_body">To scan that code.</string>
+    <string name="perm_no_internet">No internet</string>
+    <string name="perm_no_internet_body">The app has no permission to use the network.</string>
+    <string name="settings_signing">Signing</string>
+    <string name="settings_pin">Signature PIN</string>
+    <string name="settings_phone">This phone</string>
+    <string name="settings_recent">Recent signatures</string>
+    <string name="settings_clear">Clear</string>
+    <string name="settings_licence">Source code and licence</string>
+    <string name="pin_mode_each">For each signature</string>
+    <string name="pin_mode_once">Once per request</string>
+    <string name="pin_mode_intro">Your card wants its PIN before every signature. When a computer asks for several, you choose who types it.</string>
+    <string name="pin_mode_each_body">You type it every time; it goes to the card once and is wiped. As the card intends. Recommended.</string>
+    <string name="pin_mode_once_body">You type it once; the app keeps it in memory until the last signature of that request and gives it to the card before each one. Quicker, but the PIN stays in the phone\'s memory longer, and you don\'t confirm each signature.</string>
+    <string name="pin_mode_footer">Either way the PIN is never saved, never sent to the computer, and only used for the signatures the request showed.</string>
 </resources>

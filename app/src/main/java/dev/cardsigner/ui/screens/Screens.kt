@@ -1,0 +1,476 @@
+package dev.cardsigner.ui.screens
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.cardsigner.R
+import dev.cardsigner.Recent
+import dev.cardsigner.Settings
+import dev.cardsigner.Stage
+import dev.cardsigner.Stage.Problem.Kind
+import dev.cardsigner.card.SignStep
+import dev.cardsigner.i18n.L
+import dev.cardsigner.ui.components.Banner
+import dev.cardsigner.ui.components.BtnKind
+import dev.cardsigner.ui.components.CenteredMessage
+import dev.cardsigner.ui.components.CodeBoxes
+import dev.cardsigner.ui.components.Hint
+import dev.cardsigner.ui.components.IconBtn
+import dev.cardsigner.ui.components.InfoRows
+import dev.cardsigner.ui.components.Keypad
+import dev.cardsigner.ui.components.NavBar
+import dev.cardsigner.ui.components.PBtn
+import dev.cardsigner.ui.components.PIcons
+import dev.cardsigner.ui.components.PinDots
+import dev.cardsigner.ui.components.ScreenColumn
+import dev.cardsigner.ui.components.Tone
+import dev.cardsigner.ui.components.ValueText
+import dev.cardsigner.ui.theme.Pc
+import dev.cardsigner.ui.theme.Type
+import java.text.DateFormat
+import java.util.Date
+
+/** What the screens can ask for; the activity and the flow do it. */
+class Actions(
+    val scan: () -> Unit,
+    val settings: () -> Unit,
+    val pinSetting: () -> Unit,
+    val back: () -> Unit,
+    val close: () -> Unit,
+    val accept: () -> Unit,
+    val decline: () -> Unit,
+    val can: (String) -> Unit,
+    val pin: (CharArray) -> Unit,
+    val tapAgain: () -> Unit,
+    val retryConnect: () -> Unit,
+    val turnOnBluetooth: () -> Unit,
+    val appSettings: () -> Unit,
+    val setPinOnce: (Boolean) -> Unit,
+    val clearRecent: () -> Unit,
+)
+
+@Composable
+private fun StepOf(n: Int) = Text(L.s(R.string.sign_step_of, n, 3), style = Type.Small.copy(color = Pc.Ink3), modifier = Modifier.padding(end = 8.dp))
+
+private fun bold(head: String, rest: String) = buildAnnotatedString {
+    pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold)); append(head); pop()
+    if (rest.isNotEmpty()) { append(" "); append(rest) }
+}
+
+// ── S1 ──
+
+@Composable
+fun HomeScreen(recent: List<Recent>, a: Actions) = ScreenColumn {
+    NavBar(L.appName) { IconBtn(PIcons.Settings, L.s(R.string.home_settings), a.settings) }
+    LaptopPhoneCard(Modifier.align(Alignment.CenterHorizontally).padding(top = 18.dp, bottom = 14.dp))
+    Text(L.s(R.string.home_title), style = Type.Title.copy(fontSize = 18.sp, textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth())
+    Text(L.s(R.string.home_body), style = Type.Small.copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp))
+    Spacer(Modifier.height(12.dp))
+    PBtn(L.s(R.string.home_scan), a.scan, Modifier.fillMaxWidth(), icon = PIcons.Scan)
+    if (recent.isNotEmpty()) {
+        Section(L.s(R.string.home_recent))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Pc.Surface).border(1.dp, Pc.Line, RoundedCornerShape(12.dp))) {
+            recent.forEachIndexed { i, r ->
+                if (i > 0) HorizontalDivider(color = Pc.Line)
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(Pc.OkSoft), contentAlignment = Alignment.Center) {
+                        Icon(PIcons.Sign, null, tint = Pc.Ok, modifier = Modifier.size(18.dp))
+                    }
+                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                        Text(r.title, style = Type.BodyStrong.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(L.p(R.plurals.home_recent_line, r.signatures, r.computer), style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(DateFormat.getDateInstance(DateFormat.SHORT).format(Date(r.time)), style = Type.Tiny)
+                }
+            }
+        }
+    }
+    Spacer(Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Icon(PIcons.Offline, null, tint = Pc.Ink3, modifier = Modifier.size(12.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(L.s(R.string.home_no_internet), style = Type.Tiny)
+    }
+}
+
+@Composable
+private fun Section(text: String) =
+    Text(text, style = Type.Small.copy(color = Pc.Ink, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(start = 2.dp, top = 16.dp, bottom = 6.dp))
+
+/** The mock's laptop with a code, the phone and the card. */
+@Composable
+private fun LaptopPhoneCard(modifier: Modifier) = Canvas(modifier.size(210.dp, 110.dp)) {
+    val u = size.width / 210f
+    fun r(x: Float, y: Float, w: Float, h: Float, c: Color, rad: Float = 0f) = drawRoundRect(c, Offset(x * u, y * u), Size(w * u, h * u), CornerRadius(rad * u))
+    r(6f, 18f, 104f, 66f, Color(0xFFE4E8EE), 6f)
+    drawRoundRect(Pc.Ink, Offset(6 * u, 18 * u), Size(104 * u, 66 * u), CornerRadius(6 * u), style = Stroke(2.5f * u))
+    r(0f, 86f, 116f, 8f, Pc.Ink, 3f)
+    r(38f, 34f, 40f, 40f, Color.White, 3f)
+    r(44f, 40f, 10f, 10f, Pc.Ink); r(62f, 40f, 10f, 10f, Pc.Ink); r(44f, 58f, 10f, 10f, Pc.Ink); r(62f, 60f, 5f, 5f, Pc.Ink)
+    r(138f, 8f, 52f, 96f, Pc.Ink, 9f)
+    r(128f, 56f, 70f, 44f, Pc.Paper, 5f)
+    drawRoundRect(Pc.Action, Offset(128 * u, 56 * u), Size(70 * u, 44 * u), CornerRadius(5 * u), style = Stroke(2f * u))
+    // Waves from the phone towards the laptop, between the two.
+    drawArc(Pc.Action, 140f, 80f, false, Offset(124 * u, 50 * u), Size(14 * u, 22 * u), style = Stroke(2.2f * u, cap = StrokeCap.Round))
+    drawArc(Pc.Action, 140f, 80f, false, Offset(116 * u, 42 * u), Size(24 * u, 38 * u), style = Stroke(2.2f * u, cap = StrokeCap.Round))
+}
+
+// ── Connecting and S4 ──
+
+@Composable
+private fun Who(computer: String, connected: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Pc.ActionSoft), contentAlignment = Alignment.Center) {
+            Icon(PIcons.Laptop, null, tint = Pc.Action, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(computer, style = Type.BodyStrong)
+            Text(L.s(if (connected) R.string.sign_connected else R.string.sign_connecting), style = Type.Small.copy(color = if (connected) Pc.Ok else Pc.Ink3))
+        }
+    }
+}
+
+@Composable
+fun ConnectingScreen(s: Stage.Connecting, a: Actions) = ScreenColumn {
+    NavBar(L.s(R.string.sign_title), onBack = a.close)
+    Who(s.computer, connected = false)
+}
+
+@Composable
+fun RequestScreen(s: Stage.Request, a: Actions) = ScreenColumn {
+    NavBar(L.s(R.string.sign_title), leading = { IconBtn(PIcons.Cross, L.s(R.string.sign_decline), a.decline) })
+    Who(s.computer, connected = true)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(Pc.Paper).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PagePicture()
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(s.r.title, style = Type.BodyStrong)
+            Text(
+                if (s.r.pages > 0) L.p(R.plurals.sign_pages, s.r.pages, s.r.origin) else L.s(R.string.sign_from, s.r.origin),
+                style = Type.Small,
+            )
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    InfoRows(listOf(
+        L.s(R.string.sign_signatures) to { ValueText("${s.r.signatures}") },
+        L.s(R.string.sign_with) to { ValueText(L.s(R.string.sign_with_card)) },
+    ))
+    Banner(Tone.Warn, PIcons.Info, androidx.compose.ui.text.AnnotatedString(L.s(R.string.sign_check_on_computer)), Modifier.padding(top = 12.dp))
+    Spacer(Modifier.weight(1f))
+    PBtn(L.s(R.string.sign_with_my_card), a.accept, Modifier.fillMaxWidth())
+    PBtn(L.s(R.string.sign_decline), a.decline, Modifier.fillMaxWidth().padding(top = 4.dp), kind = BtnKind.Text)
+}
+
+@Composable
+private fun PagePicture() = Canvas(Modifier.size(44.dp, 58.dp)) {
+    val u = size.width / 44f
+    drawRoundRect(Color.White, cornerRadius = CornerRadius(3 * u))
+    drawRoundRect(Pc.Line, cornerRadius = CornerRadius(3 * u), style = Stroke(1f * u))
+    listOf(8f to 0.6f, 14f to 0.85f, 19f to 0.85f, 24f to 0.6f, 29f to 0.85f).forEach { (y, w) ->
+        drawRoundRect(Pc.Ghost, Offset(6 * u, y * u), Size(32 * w * u, 2.5f * u), CornerRadius(1 * u))
+    }
+    drawRoundRect(Pc.Action, Offset(20 * u, 42 * u), Size(18 * u, 9 * u), CornerRadius(2 * u), style = Stroke(1.2f * u))
+}
+
+// ── CAN, PIN (S5, S5b) ──
+
+@Composable
+fun CanScreen(s: Stage.Can, a: Actions) = ScreenColumn {
+    var can by remember(s) { mutableStateOf("") }
+    NavBar(L.s(R.string.sign_title), onBack = a.back) { StepOf(1) }
+    Text(L.s(R.string.can_title), style = Type.Title.copy(fontSize = 18.sp), modifier = Modifier.padding(top = 6.dp))
+    Spacer(Modifier.height(4.dp))
+    Text(L.s(R.string.can_body), style = Type.Small)
+    CodeBoxes(can)
+    // Always the same height: an error doesn't move the keypad.
+    Hint(if (s.wrong) L.s(R.string.can_wrong) else "", error = true)
+    Spacer(Modifier.weight(1f))
+    Keypad(
+        keyHeight = 48.dp,
+        onDigit = { d ->
+            if (can.length < 6) can += d
+            if (can.length == 6) { a.can(can); can = "" }
+        },
+        onDelete = { can = can.dropLast(1) },
+    )
+}
+
+@Composable
+fun PinScreen(s: Stage.Pin, a: Actions) = ScreenColumn {
+    var pin by remember(s) { mutableStateOf("") }
+    NavBar(L.s(R.string.sign_title), onBack = a.back) { StepOf(2) }
+    Text(L.s(R.string.pin_title), style = Type.Title.copy(fontSize = 18.sp), modifier = Modifier.padding(top = 6.dp))
+    Spacer(Modifier.height(4.dp))
+    Text(L.s(R.string.pin_body), style = Type.Small)
+    val which = when {
+        s.once -> L.s(R.string.pin_once_for_n, s.total - s.alreadySigned)
+        s.total > 1 -> L.s(R.string.pin_for_n, s.index + 1, s.total)
+        else -> ""
+    }
+    Text(which, style = Type.Small.copy(color = Pc.Ink, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(top = 4.dp))
+    PinDots(pin.length, error = false, length = maxOf(6, pin.length))
+    when {
+        s.unsure -> Banner(Tone.Warn, PIcons.Alert, bold(L.s(R.string.pin_unsure_title), L.s(R.string.pin_unsure_body)))
+        s.triesLeft != null -> Banner(
+            if (s.triesLeft <= 1) Tone.Bad else Tone.Warn, PIcons.Alert,
+            bold(L.s(R.string.pin_wrong_title), if (s.triesLeft == 1) L.s(R.string.pin_try_left) else L.s(R.string.pin_tries_left, s.triesLeft)),
+        )
+        s.alreadySigned > 0 && s.index == s.alreadySigned -> Hint(L.s(R.string.pin_resume, s.alreadySigned))
+        else -> Hint(L.s(R.string.pin_hint))
+    }
+    Spacer(Modifier.weight(1f))
+    fun done() { if (pin.length >= 6) { a.pin(pin.toCharArray()); pin = "" } }
+    Keypad(
+        keyHeight = 48.dp,
+        onDigit = { d -> if (pin.length < 8) pin += d; if (pin.length == 8) done() },
+        onDelete = { pin = pin.dropLast(1) },
+        leftLabel = if (pin.length >= 6) L.s(R.string.common_continue) else null,
+        onLeft = ::done,
+    )
+}
+
+// ── S6 ──
+
+@Composable
+fun TapScreen(s: Stage.Tap, a: Actions) = ScreenColumn {
+    NavBar(L.s(R.string.sign_title), onBack = if (s.busy) null else a.back) { StepOf(3) }
+    PhoneAndCard(Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp))
+    Text(L.s(R.string.tap_title), style = Type.Title.copy(fontSize = 18.sp, textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+    Text(L.s(if (s.total > 1) R.string.tap_body_n else R.string.tap_body_one), style = Type.Body.copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp))
+    val found = s.step != null || s.certificateSent
+    StepLine(L.s(R.string.tap_found), done = found, now = !found)
+    StepLine(L.s(R.string.tap_certificate), done = s.certificateSent, now = found && !s.certificateSent)
+    for (i in 0 until s.total) {
+        val done = i < s.current || (i == s.current && s.step == SignStep.SIGNED)
+        StepLine(L.s(R.string.tap_signature_n, i + 1, s.total), done = done, now = s.certificateSent && !done && i == s.current)
+    }
+    Spacer(Modifier.weight(1f))
+}
+
+@Composable
+private fun StepLine(text: String, done: Boolean, now: Boolean) {
+    Row(Modifier.padding(vertical = 5.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(20.dp).clip(CircleShape)
+                .background(if (done) Pc.Ok else Color.Transparent)
+                .border(1.5.dp, if (done) Pc.Ok else if (now) Pc.Action else Pc.Line, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { if (done) Icon(PIcons.Check, null, tint = Color.White, modifier = Modifier.size(12.dp)) }
+        Spacer(Modifier.width(10.dp))
+        Text(text, style = if (now) Type.BodyStrong.copy(fontSize = 14.sp) else Type.Body.copy(fontSize = 14.sp, color = if (done) Pc.Ink2 else Pc.Ink3))
+    }
+}
+
+/** Pluma's picture: the card against the middle of the phone's back. */
+@Composable
+private fun PhoneAndCard(modifier: Modifier) = Box(modifier.size(150.dp, 150.dp)) {
+    Canvas(Modifier.size(150.dp, 150.dp)) {
+        val u = size.width / 220f
+        drawRoundRect(Pc.Ink, Offset(55 * u, 0f), Size(110 * u, 210 * u), CornerRadius(16 * u))
+        drawRoundRect(Color(0xFF2C3D5E), Offset(70 * u, 14 * u), Size(26 * u, 40 * u), CornerRadius(8 * u))
+        drawArc(Pc.Action, -40f, 80f, false, Offset(180 * u, 76 * u), Size(24 * u, 40 * u), style = Stroke(3f * u, cap = StrokeCap.Round))
+        drawArc(Pc.Action, -40f, 80f, false, Offset(184 * u, 62 * u), Size(36 * u, 68 * u), style = Stroke(3f * u, cap = StrokeCap.Round))
+        drawRoundRect(Pc.Paper, Offset(38 * u, 72 * u), Size(150 * u, 94 * u), CornerRadius(8 * u))
+        drawRoundRect(Pc.Action, Offset(38 * u, 72 * u), Size(150 * u, 94 * u), CornerRadius(8 * u), style = Stroke(2.dp.toPx()))
+        drawRoundRect(Pc.Ghost, Offset(50 * u, 88 * u), Size(34 * u, 42 * u), CornerRadius(3 * u))
+        listOf(90f to 70f, 104f to 80f, 118f to 50f).forEach { (y, w) -> drawRoundRect(Pc.Ghost, Offset(94 * u, y * u), Size(w * u, 6 * u), CornerRadius(3 * u)) }
+    }
+}
+
+// ── S7 ──
+
+@Composable
+fun DoneScreen(s: Stage.Done, a: Actions) = ScreenColumn {
+    NavBar(L.s(R.string.done_title), leading = { IconBtn(PIcons.Cross, L.s(R.string.common_close), a.close) })
+    Banner(Tone.Ok, PIcons.Check, bold(L.s(R.string.common_done) + ".", L.p(R.plurals.done_banner, s.count, s.computer)), Modifier.padding(top = 6.dp, bottom = 10.dp))
+    InfoRows(listOf(
+        L.s(R.string.done_document) to { ValueText(s.title) },
+        L.s(R.string.done_signatures) to { ValueText(L.s(if (s.qualified) R.string.done_qualified else R.string.done_advanced, s.count)) },
+        L.s(R.string.done_issuer) to { ValueText(s.issuer) },
+    ))
+    Text(L.s(R.string.done_closed), style = Type.Small, modifier = Modifier.padding(start = 2.dp, top = 10.dp))
+    Spacer(Modifier.weight(1f))
+    PBtn(L.s(R.string.common_done), a.close, Modifier.fillMaxWidth())
+}
+
+// ── S8–S11, card problems ──
+
+@Composable
+private fun Message(icon: ImageVector, tint: Color, title: String, body: String, a: Actions, buttons: @Composable () -> Unit) = ScreenColumn {
+    NavBar(L.s(R.string.sign_title), onBack = a.back)
+    CenteredMessage(icon, tint, 52.dp, title, body)
+    Spacer(Modifier.weight(1f))
+    buttons()
+}
+
+@Composable
+fun BluetoothOffScreen(a: Actions) = Message(PIcons.Bluetooth, Pc.Ink3, L.s(R.string.bt_off_title), L.s(R.string.bt_off_body), a) {
+    PBtn(L.s(R.string.bt_turn_on), a.turnOnBluetooth, Modifier.fillMaxWidth())
+}
+
+@Composable
+fun BluetoothDeniedScreen(a: Actions) = Message(PIcons.Bluetooth, Pc.Ink3, L.s(R.string.perm_bt), L.s(R.string.bt_denied_body), a) {
+    PBtn(L.s(R.string.scan_phone_settings), a.appSettings, Modifier.fillMaxWidth())
+}
+
+@Composable
+fun NotFoundScreen(a: Actions) = Message(PIcons.Laptop, Pc.Warn, L.s(R.string.not_found_title), L.s(R.string.not_found_body), a) {
+    PBtn(L.s(R.string.common_try_again), a.retryConnect, Modifier.fillMaxWidth())
+    PBtn(L.s(R.string.scan_new_code), a.scan, Modifier.fillMaxWidth().padding(top = 4.dp), kind = BtnKind.Text)
+}
+
+@Composable
+fun ProblemScreen(s: Stage.Problem, a: Actions) {
+    val (icon, tint) = when (s.kind) {
+        Kind.MOVED, Kind.OTHER_CARD -> PIcons.Nfc to Pc.Bad
+        Kind.WRONG_COMPUTER -> PIcons.Shield to Pc.Bad
+        Kind.LOCKED -> PIcons.Lock to Pc.Bad
+        else -> PIcons.Alert to Pc.Bad
+    }
+    val (title, body) = when (s.kind) {
+        Kind.LOST -> L.s(R.string.lost_title) to if (s.signed == 0) L.s(R.string.lost_body_none) else L.s(R.string.lost_body_some, s.signed, s.total)
+        Kind.WRONG_COMPUTER -> L.s(R.string.wrong_computer_title) to L.s(R.string.wrong_computer_body)
+        Kind.STOPPED -> L.s(R.string.stopped_title) to L.s(R.string.stopped_body, s.code ?: "?")
+        Kind.MOVED -> L.s(R.string.moved_title) to L.s(R.string.moved_body)
+        Kind.NO_KEY -> L.s(R.string.no_key_title) to L.s(R.string.no_key_body)
+        Kind.OTHER_CARD -> L.s(R.string.other_card_title) to L.s(R.string.other_card_body)
+        Kind.LOCKED -> L.s(R.string.locked_title) to L.s(R.string.locked_body)
+        Kind.OTHER -> L.s(R.string.other_title) to L.s(R.string.other_body)
+    }
+    Message(icon, tint, title, body, a) {
+        when (s.kind) {
+            Kind.MOVED, Kind.OTHER_CARD -> {
+                PBtn(L.s(R.string.common_try_again), a.tapAgain, Modifier.fillMaxWidth())
+                PBtn(L.s(R.string.common_close), a.close, Modifier.fillMaxWidth().padding(top = 4.dp), kind = BtnKind.Text)
+            }
+            Kind.WRONG_COMPUTER -> PBtn(L.s(R.string.scan_new_code), a.scan, Modifier.fillMaxWidth())
+            else -> PBtn(L.s(R.string.common_close), a.close, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+// ── S12, S13 ──
+
+@Composable
+fun SettingsScreen(settings: Settings, recentCount: Int, a: Actions) = ScreenColumn(background = Pc.Paper) {
+    NavBar(L.s(R.string.settings_title), onBack = a.back)
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Section(L.s(R.string.settings_uses))
+        Card {
+            Perm(PIcons.Nfc, R.string.perm_nfc, R.string.perm_nfc_body)
+            HorizontalDivider(color = Pc.Line)
+            Perm(PIcons.Bluetooth, R.string.perm_bt, R.string.perm_bt_body)
+            HorizontalDivider(color = Pc.Line)
+            Perm(PIcons.Scan, R.string.perm_camera, R.string.perm_camera_body)
+            HorizontalDivider(color = Pc.Line)
+            Perm(PIcons.Offline, R.string.perm_no_internet, R.string.perm_no_internet_body)
+        }
+        Section(L.s(R.string.settings_signing))
+        Card {
+            Row1(L.s(R.string.settings_pin), L.s(if (settings.pinOnce) R.string.pin_mode_once else R.string.pin_mode_each) + " ›", onClick = a.pinSetting)
+        }
+        Section(L.s(R.string.settings_phone))
+        Card {
+            Row1(L.s(R.string.settings_recent), L.s(R.string.settings_clear), action = recentCount > 0, onClick = if (recentCount > 0) a.clearRecent else null)
+            HorizontalDivider(color = Pc.Line)
+            Row1(L.s(R.string.settings_licence), "EUPL-1.2")
+        }
+    }
+}
+
+@Composable
+private fun Card(content: @Composable () -> Unit) =
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Pc.Surface).border(1.dp, Pc.Line, RoundedCornerShape(12.dp))) { content() }
+
+@Composable
+private fun Perm(icon: ImageVector, title: Int, body: Int) {
+    Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Icon(icon, null, tint = Pc.Ink, modifier = Modifier.padding(top = 2.dp).size(18.dp))
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(L.s(title), style = Type.BodyStrong.copy(fontSize = 14.sp))
+            Text(L.s(body), style = Type.Small)
+        }
+    }
+}
+
+@Composable
+private fun Row1(label: String, value: String, action: Boolean = false, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = Type.Small.copy(fontSize = 14.sp), modifier = Modifier.weight(1f))
+        Text(value, style = Type.BodyStrong.copy(fontSize = 14.sp, color = if (action) Pc.Action else if (onClick == null) Pc.Ink3 else Pc.Ink))
+    }
+}
+
+@Composable
+fun PinSettingScreen(once: Boolean, a: Actions) = ScreenColumn(background = Pc.Paper) {
+    NavBar(L.s(R.string.settings_pin), onBack = a.back)
+    Text(L.s(R.string.pin_mode_intro), style = Type.Small, modifier = Modifier.padding(start = 2.dp, top = 4.dp, bottom = 10.dp))
+    Card {
+        Choice(L.s(R.string.pin_mode_each), L.s(R.string.pin_mode_each_body), selected = !once) { a.setPinOnce(false) }
+        HorizontalDivider(color = Pc.Line, modifier = Modifier.padding(horizontal = 12.dp))
+        Choice(L.s(R.string.pin_mode_once), L.s(R.string.pin_mode_once_body), selected = once) { a.setPinOnce(true) }
+    }
+    Text(L.s(R.string.pin_mode_footer), style = Type.Small, modifier = Modifier.padding(start = 2.dp, top = 12.dp))
+}
+
+@Composable
+private fun Choice(title: String, body: String, selected: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Box(
+            Modifier.padding(top = 1.dp).size(20.dp).clip(CircleShape)
+                .border(2.dp, if (selected) Pc.Action else Pc.Ink3, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(Pc.Action)) }
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(title, style = Type.BodyStrong)
+            Text(body, style = Type.Small, modifier = Modifier.padding(top = 2.dp))
+        }
+    }
+}

@@ -46,7 +46,7 @@ object Protocol {
     internal val DIR_TO_PHONE = byteArrayOf('c'.code.toByte())
     internal val DIR_TO_COMPUTER = byteArrayOf('p'.code.toByte())
 
-    val ERRORS = setOf("declined", "wrong_pin", "pin_locked", "card_moved", "wrong_can", "no_signing_key", "timeout", "bad_message")
+    val ERRORS = setOf("declined", "wrong_pin", "pin_locked", "card_moved", "wrong_can", "no_signing_key", "card_error", "timeout", "bad_message")
 }
 
 /** The session ended: [code] is one of [Protocol.ERRORS]. */

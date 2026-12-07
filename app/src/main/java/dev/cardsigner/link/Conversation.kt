@@ -93,6 +93,13 @@ class Conversation(context: Context, qrText: String, private val appName: String
     /** The person closed the screen. */
     fun cancel() = fail("declined")
 
+    /** Ends without a word: no computer connected yet (S9), so there is no one to tell. */
+    fun stop() {
+        if (ended) return
+        ended = true
+        ble.stop()
+    }
+
     private fun send(message: () -> ByteArray) {
         val bytes = synchronized(session) { message() }
         ble.send(bytes)
