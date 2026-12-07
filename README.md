@@ -7,8 +7,8 @@ gets the signatures. The computer needs no card reader and no vendor middleware.
 - **The computer:** the page in `web/`, which signs a PDF in Chrome or Edge with nothing to
   install and no server: the PDF stays in the browser. You place the stamp on the page, or in
   the form's own signature field; pdf.js (in `web/vendor/pdfjs`, Apache-2.0) draws the pages.
-  Serve the folder over HTTPS or from `localhost` (`python3 -m http.server` in `web/`). Or any
-  program that speaks the protocol.
+  Open `web/index.html` as a file, or serve the folder over HTTPS. Or any program that speaks
+  the protocol.
 - **The link:** the computer shows a QR code; the phone scans it, then they talk over Bluetooth
   Low Energy, encrypted with a key from that code. No internet in between.
 - **The app:** NFC, camera, nearby devices. No internet permission, no Google Play services.

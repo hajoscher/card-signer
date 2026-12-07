@@ -104,11 +104,21 @@ const CardSignerApp = (() => {
 
   // ── The preview (pdf.js, only to draw pages) ──
   let pdfjs = null;
+  const loadScript = src => new Promise((resolve, reject) => {
+    const el = Object.assign(document.createElement('script'), { src, onload: resolve, onerror: () => reject(new Error(`${src} not loaded`)) });
+    document.head.append(el);
+  });
   async function loadPreview(bytes) {
     try {
       if (!pdfjs) {
-        pdfjs = await import('./vendor/pdfjs/pdf.min.mjs');
-        pdfjs.GlobalWorkerOptions.workerSrc = new URL('vendor/pdfjs/pdf.worker.min.mjs', document.baseURI).href;
+        // Classic scripts (vendor/pdfjs/classic.py), so the page also works opened as a file. There
+        // Chrome allows no workers from files: with the worker script loaded here, pdf.js runs it
+        // on the page. Served over HTTPS or from localhost, it runs in a worker of its own.
+        const asFile = location.protocol === 'file:';
+        if (asFile) await loadScript('vendor/pdfjs/pdf.worker.min.js');
+        await loadScript('vendor/pdfjs/pdf.min.js');
+        pdfjs = globalThis.pdfjsLib;
+        if (!asFile) pdfjs.GlobalWorkerOptions.workerSrc = new URL('vendor/pdfjs/pdf.worker.min.js', document.baseURI).href;
       }
       // pdf.js takes the buffer over: give it a copy. No fonts or decoders are fetched (the page allows no requests).
       return await pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false, enableXfa: false }).promise;
