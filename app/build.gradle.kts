@@ -1,7 +1,13 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// The upload key for Google Play: keystore.properties (not in git), made by tools/make-upload-key.sh.
+// Without it, release builds come out unsigned (fine for F-Droid, which signs them itself).
+val upload = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { f -> Properties().apply { f.inputStream().use(::load) } }
 
 android {
     namespace = "dev.cardsigner"
@@ -14,7 +20,31 @@ android {
         minSdk = 31
         targetSdk = 36
         versionCode = 1
-        versionName = "0.0.1"
+        versionName = "1.0.0"
+    }
+
+    signingConfigs {
+        if (upload != null) create("upload") {
+            storeFile = rootProject.file(upload.getProperty("storeFile"))
+            storePassword = upload.getProperty("storePassword")
+            keyAlias = upload.getProperty("keyAlias")
+            keyPassword = upload.getProperty("keyPassword")
+        }
+    }
+
+    buildTypes {
+        release {
+            // No R8 for now: JMRTD, SCUBA and Bouncy Castle find classes by name, and the size gain is small.
+            isMinifyEnabled = false
+            if (upload != null) signingConfig = signingConfigs.getByName("upload")
+        }
+    }
+
+    // The dependency list Google Play reads goes into the bundle only; APKs stay free of the
+    // signed blob, which F-Droid can't check.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = true
     }
 
     androidResources { localeFilters += listOf("en", "mt") }

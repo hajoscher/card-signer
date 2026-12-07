@@ -1,0 +1,28 @@
+Card Signer makes your phone the signing device for your computer. Hold your Maltese ID card or residence card to the phone, type the card number (CAN) and your signature PIN on the phone, and the computer gets the signature. No card reader, no drivers, nothing to install on the computer.
+
+<b>How it works</b>
+• The computer shows a QR code: the free Card Signer web page in Chrome or Edge, or a program that speaks Card Signer's open protocol.
+• Scan it with Card Signer. Phone and computer connect over Bluetooth, encrypted end to end with a key from that code. Only a phone that sees the screen can connect.
+• Check what you are about to sign: the document's name, its pages and the number of signatures.
+• Type the CAN and the PIN on the phone, and hold the card to the back of the phone. The card signs; the computer puts the signature into the PDF.
+
+<b>Your PIN stays on your phone</b>
+The computer never sees your CAN or your PIN. By default you type the PIN for each signature, so nothing can sign behind your back. You can choose to type it once per request instead.
+
+<b>Change a PIN</b>
+Set your own signature PIN, or replace the start PIN of a new card.
+
+<b>Try it without a card</b>
+Type 000000 as the card number: Card Signer signs with its built-in demo key instead of a card. Demo signatures say so on the stamp and in their certificate, and they are not valid signatures.
+
+<b>Private by design</b>
+• No internet permission: the app cannot send anything anywhere except to the computer whose code you scanned.
+• No account, no ads, no tracking, no data collected.
+• The CAN and the PIN are held in memory only, and sent only to the card.
+
+<b>What you need</b>
+• An Android phone with NFC and Bluetooth (Android 12 or newer)
+• A Maltese ID card or residence card with its signature PIN
+• A computer with Bluetooth and Chrome or Edge, or another program for Card Signer
+
+Card Signer is open source (EUPL-1.2). It is an independent app, not made by or affiliated with Identità or the Government of Malta.

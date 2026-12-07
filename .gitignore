@@ -6,3 +6,7 @@ build/
 .kotlin/
 captures/
 .claude/
+# The Play upload key and its passwords: never in git
+keystore.properties
+*.jks
+*.keystore
