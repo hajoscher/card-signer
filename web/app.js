@@ -1,6 +1,7 @@
 /*
- * The demo page (mocks D1–D3): choose a PDF, scan the code with Card Signer, then connect, sign,
- * download. Everything happens in this browser; nothing is sent anywhere but to the phone.
+ * The demo page (mocks D1–D3): choose a PDF, place the stamp on its page (pdf.js draws it), scan
+ * the code with Card Signer, then connect, sign, download. Everything happens in this browser;
+ * nothing is sent anywhere but to the phone.
  * Licence: EUPL-1.2.
  */
 const CardSignerApp = (() => {
@@ -11,13 +12,18 @@ const CardSignerApp = (() => {
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const icon = id => `<svg aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
-  const STAMPS = [
-    ['-1:bottom-right', 'Last page, bottom right'], ['-1:bottom-left', 'Last page, bottom left'],
-    ['0:bottom-right', 'First page, bottom right'], ['0:top-right', 'First page, top right'],
-    ['0:none', 'No visible stamp'],
-  ];
+  // The stamp, in PDF points as seen on the page: pdf-sign.js shrinks its text to fit.
+  const STAMP = { w: 210, h: 54, margin: 36, minW: 72, minH: 24 };
+  const SHEET = { w: 340, h: 440 }; // the preview's frame, in CSS pixels: every page fits inside
 
-  const state = { bluetooth: null, file: null, bytes: null, pages: 0, stamp: STAMPS[0][0], handshake: null, codeTimer: null, session: null, result: null };
+  const state = {
+    bluetooth: null, file: null, bytes: null, pages: 0, fields: [], handshake: null, codeTimer: null, session: null, result: null,
+    pdf: null,      // pdf.js document, or null when the preview can't be drawn
+    view: 0,        // the page shown
+    viewport: null, // pdf.js viewport of the page shown
+    place: null,    // { field } | { page, rect: [x0, y0, x1, y1] in user space } | { page: -1, corner } | null: no visible stamp
+    render: 0,
+  };
 
   /** What went wrong, for the person: one sentence per error code. */
   function explain(e) {
@@ -47,13 +53,16 @@ const CardSignerApp = (() => {
   }
 
   // ── Screens ──
-  function show(html) {
+  function show(html, wide = false) {
+    state.render++; // a page still being drawn for the last screen is dropped
     $('#app').innerHTML = html;
+    $('#app').classList.toggle('wide', wide);
   }
 
   function choose() {
     stopCode();
-    state.file = state.bytes = state.result = null;
+    if (state.pdf) state.pdf.loadingTask.destroy(); // frees the worker's copy
+    state.file = state.bytes = state.result = state.pdf = state.viewport = null;
     if (!state.bluetooth) {
       const ua = navigator.userAgent;
       const linuxChrome = /Linux/.test(ua) && !/Android/.test(ua) && /Chrome\//.test(ua);
@@ -83,11 +92,220 @@ const CardSignerApp = (() => {
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (latinStart(bytes) !== '%PDF') throw new P.PdfError('unreadable');
       info = await P.inspect(bytes);
-      Object.assign(state, { file, bytes, pages: info.pages });
+      Object.assign(state, { file, bytes, pages: info.pages, fields: info.fields });
     } catch (e) {
       return stopped(e, false);
     }
+    state.pdf = await loadPreview(state.bytes);
+    state.place = await defaultPlace();
+    state.view = state.place && state.place.page >= 0 ? state.place.page : state.place?.field ? fieldNamed(state.place.field).page : state.pages - 1;
     await ready();
+  }
+
+  // ── The preview (pdf.js, only to draw pages) ──
+  let pdfjs = null;
+  async function loadPreview(bytes) {
+    try {
+      if (!pdfjs) {
+        pdfjs = await import('./vendor/pdfjs/pdf.min.mjs');
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL('vendor/pdfjs/pdf.worker.min.mjs', document.baseURI).href;
+      }
+      // pdf.js takes the buffer over: give it a copy. No fonts or decoders are fetched (the page allows no requests).
+      return await pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false, enableXfa: false }).promise;
+    } catch (e) {
+      console.warn('No preview:', e);
+      return null;
+    }
+  }
+
+  const fieldNamed = name => state.fields.find(f => f.name === name);
+
+  /** The form's first empty signature field; else the bottom right of the last page as seen. */
+  async function defaultPlace() {
+    if (state.fields.length) return { field: state.fields[0].name };
+    if (!state.pdf) return { page: -1, corner: 'bottom-right' };
+    const last = state.pages - 1;
+    const vp = (await state.pdf.getPage(last + 1)).getViewport({ scale: 1 });
+    const x1 = vp.width - STAMP.margin, y1 = vp.height - STAMP.margin;
+    return { page: last, rect: toPdf(vp, [x1 - STAMP.w, y1 - STAMP.h, x1, y1]) };
+  }
+
+  /** A box on screen (x0, y0, x1, y1 in viewport pixels) in user space, and back. */
+  const order = ([a, b, c, d]) => [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)];
+  const toPdf = (vp, [a, b, c, d]) => order([...vp.convertToPdfPoint(a, b), ...vp.convertToPdfPoint(c, d)]).map(v => Math.round(v * 100) / 100);
+  const toView = (vp, [a, b, c, d]) => order([...vp.convertToViewportPoint(a, b), ...vp.convertToViewportPoint(c, d)]);
+
+  async function drawPage() {
+    const sheet = $('#sheet');
+    if (!sheet) return;
+    if (!state.pdf) { hint(); return; }
+    const token = ++state.render;
+    const page = await state.pdf.getPage(state.view + 1);
+    if (token !== state.render || !$('#sheet')) return;
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(SHEET.w / base.width, SHEET.h / base.height) });
+    const dpr = window.devicePixelRatio || 1;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.floor(viewport.width * dpr);
+    canvas.height = Math.floor(viewport.height * dpr);
+    canvas.style.width = `${viewport.width}px`;
+    canvas.style.height = `${viewport.height}px`;
+    try {
+      await page.render({ canvas, viewport, transform: dpr === 1 ? null : [dpr, 0, 0, dpr, 0, 0] }).promise;
+    } catch (e) {
+      console.warn('Page not drawn:', e);
+    }
+    if (token !== state.render || !$('#sheet')) return;
+    state.viewport = viewport;
+    const stage = $('#stage');
+    stage.style.width = canvas.style.width;
+    stage.style.height = canvas.style.height;
+    stage.querySelector('canvas')?.remove();
+    stage.prepend(canvas);
+    $('#pageno').textContent = `Page ${state.view + 1} of ${state.pages}`;
+    $('#prev').disabled = state.view === 0;
+    $('#next').disabled = state.view === state.pages - 1;
+    drawBoxes();
+  }
+
+  /** Where the stamp is on the page shown: { rect (viewport px), field } or null. */
+  function shownPlace() {
+    const p = state.place;
+    if (!p || !state.viewport) return null;
+    if (p.field) {
+      const f = fieldNamed(p.field);
+      return f.page === state.view ? { rect: toView(state.viewport, f.rect), field: f } : null;
+    }
+    return p.rect && p.page === state.view ? { rect: toView(state.viewport, p.rect), field: null } : null;
+  }
+
+  /** The stamp's text as pdf-sign.js draws it: 8 pt in, the longest line sets the size (5–9 pt). */
+  function stampText(rect) {
+    const lines = ['Signed by (the name on your card)', `Date: ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`, 'Signed with Card Signer'];
+    const scale = state.viewport.scale, wPt = (rect[2] - rect[0]) / scale;
+    const size = Math.max(5, Math.min(9, Math.floor((wPt - 16) / (0.56 * lines[0].length) * 10) / 10));
+    // Drawn in points, then scaled: browsers won't draw text below a few pixels.
+    return `<span class="lines" style="font-size:${size}px;left:${8 * scale}px;top:${(17 - size) * scale}px;width:${wPt - 12}px;transform:scale(${scale})">${lines.map(esc).join('<br>')}</span>`;
+  }
+
+  function drawBoxes() {
+    const layer = $('#boxes');
+    if (!layer || !state.viewport) return;
+    const shown = shownPlace();
+    const others = state.fields.filter(f => f.page === state.view && !(shown && shown.field === f));
+    layer.innerHTML = others.map(f => {
+      const [x0, y0, x1, y1] = toView(state.viewport, f.rect);
+      return `<button class="field" data-field="${esc(f.name)}" style="left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px" title="Sign here instead">${esc(f.name)}</button>`;
+    }).join('') + (shown ? `<div class="stamp${shown.field ? ' in-field' : ''}" id="stamp" tabindex="0" role="group" aria-label="Your signature stamp. Arrow keys move it, Delete removes it."
+        style="left:${shown.rect[0]}px;top:${shown.rect[1]}px;width:${shown.rect[2] - shown.rect[0]}px;height:${shown.rect[3] - shown.rect[1]}px">
+        ${stampText(shown.rect)}
+        <button class="bin" id="bin" title="No visible stamp" aria-label="No visible stamp"><svg aria-hidden="true"><use href="#i-trash"/></svg></button>
+        ${shown.field ? '' : ['tl', 'tr', 'bl', 'br'].map(c => `<b class="hd ${c}" data-corner="${c}"></b>`).join('')}
+      </div>` : '');
+    layer.querySelectorAll('.field').forEach(b => b.addEventListener('click', e => {
+      e.stopPropagation();
+      state.place = { field: b.dataset.field };
+      drawBoxes();
+    }));
+    const stamp = $('#stamp');
+    if (stamp) {
+      $('#bin').addEventListener('pointerdown', e => e.stopPropagation());
+      $('#bin').addEventListener('click', e => { e.stopPropagation(); state.place = null; drawBoxes(); });
+      stamp.addEventListener('pointerdown', startDrag);
+      stamp.addEventListener('keydown', keyMove);
+    }
+    hint();
+  }
+
+  function hint() {
+    const el = $('#hint');
+    if (!el) return;
+    const p = state.place, shown = shownPlace();
+    const fieldsHere = state.fields.length;
+    el.textContent = !state.pdf
+      ? (p && p.field ? `No preview in this browser. The signature goes in the form’s field “${p.field}”.` : 'No preview in this browser. The stamp goes at the bottom right of the last page.')
+      : !p ? 'No visible stamp: the signature is in the file only. Click the page to place one.'
+        : !shown ? `Your stamp is on page ${(p.field ? fieldNamed(p.field).page : p.page) + 1}. Click this page to move it here.`
+          : shown.field ? (fieldsHere > 1 ? `This PDF has signature fields. The signature goes in “${shown.field.name}”; click another to use it.` : `The signature goes in the form’s field “${shown.field.name}”. Drag it to place it elsewhere.`)
+            : 'Drag the box to move it, pull a corner to resize it.';
+  }
+
+  /** A click on the page itself: put the stamp there, when it isn't on this page already. */
+  function pageClick(e) {
+    if (!state.viewport || shownPlace() || e.target.closest('.field, .stamp')) return;
+    const r = $('#stage').getBoundingClientRect(), scale = state.viewport.scale;
+    const w = STAMP.w * scale, h = STAMP.h * scale;
+    const x = Math.min(Math.max(e.clientX - r.left - w / 2, 0), r.width - w);
+    const y = Math.min(Math.max(e.clientY - r.top - h / 2, 0), r.height - h);
+    state.place = { page: state.view, rect: toPdf(state.viewport, [x, y, x + w, y + h]) };
+    drawBoxes();
+  }
+
+  /** Moving (from anywhere on the box) or resizing (from a corner); a field's box becomes a box of its own. */
+  function startDrag(e) {
+    if (e.button !== 0) return;
+    const stamp = e.currentTarget, shown = shownPlace();
+    if (!shown) return;
+    e.preventDefault();
+    stamp.focus();
+    stamp.setPointerCapture(e.pointerId);
+    const corner = e.target.dataset.corner || null;
+    const start = shown.rect.slice(), sx = e.clientX, sy = e.clientY;
+    const W = state.viewport.width, H = state.viewport.height, scale = state.viewport.scale;
+    const minW = STAMP.minW * scale, minH = STAMP.minH * scale;
+    let rect = start, moved = false;
+    const move = ev => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+      moved = true;
+      let [x0, y0, x1, y1] = start;
+      if (!corner) {
+        const w = x1 - x0, h = y1 - y0;
+        x0 = Math.min(Math.max(x0 + dx, 0), W - w); y0 = Math.min(Math.max(y0 + dy, 0), H - h);
+        x1 = x0 + w; y1 = y0 + h;
+      } else {
+        if (corner[1] === 'l') x0 = Math.min(Math.max(x0 + dx, 0), x1 - minW); else x1 = Math.max(Math.min(x1 + dx, W), x0 + minW);
+        if (corner[0] === 't') y0 = Math.min(Math.max(y0 + dy, 0), y1 - minH); else y1 = Math.max(Math.min(y1 + dy, H), y0 + minH);
+      }
+      rect = [x0, y0, x1, y1];
+      Object.assign(stamp.style, { left: `${x0}px`, top: `${y0}px`, width: `${x1 - x0}px`, height: `${y1 - y0}px` });
+      stamp.querySelector('.lines').outerHTML = stampText(rect);
+    };
+    const end = () => {
+      stamp.removeEventListener('pointermove', move);
+      stamp.removeEventListener('pointerup', end);
+      stamp.removeEventListener('pointercancel', end);
+      if (!moved) return;
+      state.place = { page: state.view, rect: toPdf(state.viewport, rect) };
+      drawBoxes();
+      $('#stamp')?.focus();
+    };
+    stamp.addEventListener('pointermove', move);
+    stamp.addEventListener('pointerup', end);
+    stamp.addEventListener('pointercancel', end);
+  }
+
+  function keyMove(e) {
+    const shown = shownPlace();
+    if (!shown) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); state.place = null; drawBoxes(); return; }
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const step = e.shiftKey ? 10 : 2;
+    const [x0, y0, x1, y1] = shown.rect, w = x1 - x0, h = y1 - y0;
+    const x = Math.min(Math.max(x0 + d[0] * step, 0), state.viewport.width - w);
+    const y = Math.min(Math.max(y0 + d[1] * step, 0), state.viewport.height - h);
+    state.place = { page: state.view, rect: toPdf(state.viewport, [x, y, x + w, y + h]) };
+    drawBoxes();
+    $('#stamp')?.focus();
+  }
+
+  function turnPage(by) {
+    const to = state.view + by;
+    if (to < 0 || to >= state.pages) return;
+    state.view = to;
+    drawPage();
   }
   const latinStart = b => String.fromCharCode(...b.subarray(0, 4));
 
@@ -102,19 +320,30 @@ const CardSignerApp = (() => {
     state.codeTimer = null;
   }
 
-  /** Step 1: the code alone. A new one every 2 minutes, until the person says it's scanned. */
+  /** Step 1: the page with the stamp, and the code. A new code every 2 minutes, until the person says it's scanned. */
   async function ready() {
     show(`<h1>${esc(state.file.name)} <span class="meta">· ${state.pages} ${state.pages === 1 ? 'page' : 'pages'}</span></h1>
-      <label class="inline">Stamp: <select id="stamp">${STAMPS.map(([v, t]) => `<option value="${v}"${v === state.stamp ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-      <div class="row">
-        <div class="qr" id="qr"></div>
-        <p>Open <b>Card Signer</b> on your phone and scan this code.</p>
-      </div>
-      <div class="buttons"><button class="primary" id="scanned">I’ve scanned it</button>
-        <button class="text" id="other">Choose another PDF</button></div>`);
-    $('#stamp').addEventListener('change', e => { state.stamp = e.target.value; });
+      <div class="split">
+        <div class="viewer">
+          ${state.pdf ? `<div class="pager"><button id="prev" aria-label="Previous page">${icon('back')}</button><span id="pageno">Page ${state.view + 1} of ${state.pages}</span><button id="next" aria-label="Next page">${icon('next')}</button></div>
+          <div class="sheet" id="sheet"><div class="stage" id="stage"><div class="boxes" id="boxes"></div></div></div>` : '<div id="sheet"></div>'}
+          <p class="hint" id="hint" aria-live="polite"></p>
+        </div>
+        <div class="side">
+          <div class="qr" id="qr"></div>
+          <p>Open <b>Card Signer</b> on your phone and scan this code.</p>
+          <div class="buttons"><button class="primary" id="scanned">I’ve scanned it</button>
+            <button class="text" id="other">Choose another PDF</button></div>
+        </div>
+      </div>`, true);
+    if (state.pdf) {
+      $('#prev').addEventListener('click', () => turnPage(-1));
+      $('#next').addEventListener('click', () => turnPage(1));
+      $('#stage').addEventListener('click', pageClick);
+    }
     $('#scanned').addEventListener('click', connectStep);
     $('#other').addEventListener('click', choose);
+    drawPage();
     await newCode();
     stopCode();
     state.codeTimer = setInterval(newCode, CODE_LIFETIME_MS); // a code is good for 2 minutes
@@ -155,13 +384,14 @@ const CardSignerApp = (() => {
       progress([], 'Connecting…');
       const session = state.session = await L.connect(link, handshake);
       progress(['Phone connected'], 'Waiting for your card…');
-      const [pageIndex, corner] = state.stamp.split(':');
+      const p = state.place;
+      const where = !p ? { corner: null } : p.field ? { field: p.field } : p.rect ? { page: p.page, rect: p.rect } : { page: p.page, corner: p.corner };
       const certificate = await session.request({ title: state.file.name.slice(0, 120), pages: state.pages, origin: location.hostname || 'this computer', signatures: 1 });
       const issuer = P.certificateParts(certificate).issuerName || 'the card issuer';
       progress(['Phone connected', `Certificate from ${issuer}`], 'Signing…');
       const when = new Date();
       const result = await P.sign(state.bytes, {
-        certificate, when, page: Number(pageIndex), corner: corner === 'none' ? null : corner,
+        certificate, when, ...where,
         signHash: hash => session.sign(hash),
       });
       await session.finish().catch(() => {}); // the signature is made; a missed "done" changes nothing

@@ -62,6 +62,49 @@ test('no visible stamp, a salt of 20, and signing the signed result again', asyn
   written.push(out);
 });
 
+test('a box of the person\'s choosing, on a chosen page', async () => {
+  const pdf = new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', 'classic.pdf')));
+  const r = await P.sign(pdf, { certificate, signHash: signWith(), page: 0, rect: [320.4, 160, 120, 100] });
+  const tail = Buffer.from(r.pdf.subarray(pdf.length)).toString('latin1');
+  assert.match(tail, /\/Rect \[120 100 320\.4 160\]/, 'the box, corners in order');
+  assert.match(tail, /\/BBox \[0 0 200\.4 60\]/);
+  const out = path.join(OUT, 'box-signed.pdf');
+  fs.writeFileSync(out, r.pdf);
+  written.push(out);
+});
+
+test('a rotated page: the stamp is turned to read upright', async () => {
+  const pdf = new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', 'rotated.pdf')));
+  const r = await P.sign(pdf, { certificate, signHash: signWith(), page: 0, rect: [500, 600, 560, 800] });
+  const tail = Buffer.from(r.pdf.subarray(pdf.length)).toString('latin1');
+  assert.match(tail, /\/BBox \[0 0 200 60\] \/Matrix \[0 1 -1 0 0 0\]/, 'drawn 200 wide as seen, turned by 90°');
+  assert.match(tail, /\/MK <<\/R 90>>/);
+  const out = path.join(OUT, 'rotated-signed.pdf');
+  fs.writeFileSync(out, r.pdf);
+  written.push(out);
+});
+
+test("a form's empty signature fields: listed, then filled one by one", async () => {
+  const pdf = new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', 'form.pdf')));
+  assert.deepStrictEqual((await P.inspect(pdf)).fields, [
+    { name: 'Landlord', page: 0, rect: [70, 100, 250, 150] },
+    { name: 'Tenant', page: 0, rect: [330, 100, 510, 150] },
+  ]);
+  const tenant = await P.sign(pdf, { certificate, signHash: signWith(), field: 'Tenant' });
+  assert.strictEqual(tenant.field, 'Tenant');
+  assert.deepStrictEqual((await P.inspect(tenant.pdf)).fields.map(f => f.name), ['Landlord'], 'Tenant is signed now');
+  const tail = Buffer.from(tenant.pdf.subarray(pdf.length)).toString('latin1');
+  assert.match(tail, /\/Parent 7 0 R[^]*\/AP <<\/N \d+ 0 R>>/, "the kid widget shows the stamp");
+  assert.strictEqual(tail.match(/\/FT \/Sig/g).length, 1, 'no new field: only Tenant is rewritten');
+  const both = await P.sign(tenant.pdf, { certificate, signHash: signWith(), field: 'Landlord' });
+  assert.strictEqual(both.field, 'Landlord');
+  assert.deepStrictEqual((await P.inspect(both.pdf)).fields, []);
+  await assert.rejects(P.sign(both.pdf, { certificate, signHash: signWith(), field: 'Landlord' }), e => e.code === 'unsupported');
+  const out = path.join(OUT, 'form-signed.pdf');
+  fs.writeFileSync(out, both.pdf);
+  written.push(out);
+});
+
 test('a signature that does not match the certificate is refused', async () => {
   const pdf = new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', 'classic.pdf')));
   const wrong = async () => ({ signature: new Uint8Array(256).fill(7), algorithm: 'rsassa-pss-sha256' });

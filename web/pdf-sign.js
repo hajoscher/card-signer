@@ -1,6 +1,6 @@
 /*
- * Signs a PDF in the browser: an incremental update with a signature field (visible stamp or
- * none), and a PAdES signature (ETSI.CAdES.detached) whose RSASSA-PSS value comes from the
+ * Signs a PDF in the browser: an incremental update with a signature field (a visible stamp in
+ * a box of the person's choosing, a form's own empty signature field, or none), and a PAdES signature (ETSI.CAdES.detached) whose RSASSA-PSS value comes from the
  * card, through the phone. The PDF never leaves the page.
  *
  * - reads classic and compressed cross-reference sections (xref streams, object streams)
@@ -394,23 +394,74 @@ const CardSignerPdf = (() => {
   const winAnsi = text => text.normalize('NFC').replace(/[^\x20-\x7e\xa0-\xff]/g, c => c.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[ħĦ]/g, m => (m === 'ħ' ? 'h' : 'H')).replace(/[^\x20-\x7e]/g, '?'));
   const pdfText = t => '(' + winAnsi(t).replace(/[\\()]/g, c => '\\' + c) + ')';
 
-  /** Number of pages and whether it can be signed here. */
+  /** A PDF text string: UTF-16BE with its mark, UTF-8 with its mark, else PDFDocEncoding (≈ Latin-1). */
+  const textOf = b => (b[0] === 0xfe && b[1] === 0xff ? new TextDecoder('utf-16be').decode(b.subarray(2))
+    : b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf ? new TextDecoder().decode(b.subarray(3)) : latin1(b));
+  const box4 = r => { const [a, b, c, d] = r.map(n); return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)]; };
+
+  /**
+   * Number of pages, whether it can be signed here, and the form's empty signature fields:
+   * [{ name, page (index), rect (user space) }], one widget each, in form order.
+   */
   async function inspect(bytes) {
     const doc = await Document.open(bytes);
     const pages = await doc.pages();
-    return { pages: pages.length, xrefStream: doc.xrefIsStream };
+    const root = await doc.get(doc.trailer.get('Root'));
+    const fields = (await emptySignatureFields(doc, root, pages)).map(({ name, page, rect }) => ({ name, page, rect }));
+    return { pages: pages.length, xrefStream: doc.xrefIsStream, fields };
   }
 
-  async function fieldNames(doc, root) {
-    const names = new Set();
+  /** The form's terminal fields: full name, type (inherited), value, and their widgets. */
+  async function formFields(doc, root) {
+    const out = [];
     const form = await doc.get(root.get('AcroForm'));
-    if (!(form instanceof Map)) return names;
-    for (const f of (await doc.get(form.get('Fields'))) || []) {
-      const field = await doc.get(f);
-      const t = field instanceof Map ? field.get('T') : null;
-      if (t && t.str) names.add(new TextDecoder().decode(t.str));
+    if (!(form instanceof Map)) return out;
+    const walk = async (list, parentName, parentType, depth) => {
+      if (depth > 20) return;
+      for (const r of (await doc.get(list)) || []) {
+        const dict = await doc.get(r);
+        if (!(dict instanceof Map)) continue;
+        const t = dict.get('T');
+        const part = t && t.str ? textOf(t.str) : null;
+        const name = part === null ? parentName : parentName ? `${parentName}.${part}` : part;
+        const type = dict.get('FT')?.name || parentType;
+        const kids = (await doc.get(dict.get('Kids'))) || [];
+        const kidDicts = [];
+        for (const k of kids) kidDicts.push(await doc.get(k));
+        // Kids with names of their own are fields; kids without are this field's widgets.
+        const childFields = kids.filter((k, i) => kidDicts[i] instanceof Map && kidDicts[i].has('T'));
+        if (childFields.length) { await walk(childFields, name, type, depth + 1); continue; }
+        const widgets = kids.length ? kids.map((k, i) => ({ ref: k.ref ? k : null, dict: kidDicts[i] })) : [{ ref: r.ref ? r : null, dict }];
+        out.push({ name, ref: r.ref ? r : null, dict, type, value: dict.get('V'), widgets });
+      }
+    };
+    await walk(form.get('Fields'), '', null, 0);
+    return out;
+  }
+
+  /** Signature fields with no value, one widget with a size, on a page we can name. */
+  async function emptySignatureFields(doc, root, pages) {
+    const out = [];
+    const pageOf = new Map(pages.map((p, i) => [p.ref.ref[0], i]));
+    let annotsOf = null; // widget object number → page index, for widgets without /P
+    for (const f of await formFields(doc, root)) {
+      if (f.type !== 'Sig' || f.value || f.widgets.length !== 1 || !f.ref) continue;
+      const w = f.widgets[0];
+      if (!w.ref || !(w.dict instanceof Map) || !Array.isArray(w.dict.get('Rect'))) continue;
+      const rect = box4(await Promise.all(w.dict.get('Rect').map(v => doc.get(v))));
+      if (rect[2] - rect[0] < 1 || rect[3] - rect[1] < 1) continue;
+      let page = w.dict.get('P')?.ref ? pageOf.get(w.dict.get('P').ref[0]) : undefined;
+      if (page === undefined) {
+        if (!annotsOf) {
+          annotsOf = new Map();
+          for (const [i, p] of pages.entries()) for (const a of (await doc.get(p.dict.get('Annots'))) || []) if (a.ref) annotsOf.set(a.ref[0], i);
+        }
+        page = annotsOf.get(w.ref.ref[0]);
+      }
+      if (page === undefined) continue;
+      out.push({ name: f.name, page, rect, field: f, widget: w });
     }
-    return names;
+    return out;
   }
 
   function stampRect(box, corner) {
@@ -435,69 +486,116 @@ const CardSignerPdf = (() => {
 
   /**
    * Signs [bytes]. [certificate]: the card's (DER). [signHash]: async (sha256) → { signature,
-   * algorithm } from the phone. [page]: index, or -1 for the last. [corner]: 'bottom-right',
-   * 'bottom-left', 'top-right', 'top-left', or null for no visible stamp. [when]: the time the
-   * signature claims (this computer's clock).
+   * algorithm } from the phone. Where the stamp goes, the first of: [field], the name of an
+   * empty signature field (from inspect); [rect], [x0, y0, x1, y1] in the page's user space on
+   * [page] (index, or -1 for the last); [corner] on [page]: 'bottom-right', 'bottom-left',
+   * 'top-right', 'top-left', or null for no visible stamp. On a rotated page the stamp is
+   * turned to read upright. [when]: the time the signature claims (this computer's clock).
    */
-  async function sign(bytes, { certificate, signHash, page = -1, corner = 'bottom-right', when = new Date() }) {
+  async function sign(bytes, { certificate, signHash, page = -1, rect = null, field = null, corner = 'bottom-right', when = new Date() }) {
     const cert = certificateParts(certificate);
     if (!cert.isRsa) throw new PdfError('unsupported', 'only RSA cards for now');
     const doc = await Document.open(bytes);
     const root = await doc.get(doc.trailer.get('Root'));
     const pages = await doc.pages();
-    const target = pages[page < 0 ? pages.length + page : page];
-    if (!target) throw new PdfError('unsupported', 'no such page');
+    let target, existing = null;
+    if (field !== null) {
+      existing = (await emptySignatureFields(doc, root, pages)).find(f => f.name === field);
+      if (!existing) throw new PdfError('unsupported', 'no empty signature field of that name');
+      target = pages[existing.page];
+      rect = existing.rect;
+    } else {
+      target = pages[page < 0 ? pages.length + page : page];
+      if (!target) throw new PdfError('unsupported', 'no such page');
+      if (rect) {
+        rect = box4(rect.map(v => ({ num: String(v) }))).map(v => Math.round(v * 100) / 100);
+        if (rect[2] - rect[0] < 1 || rect[3] - rect[1] < 1) throw new PdfError('unsupported', 'the box has no size');
+      } else if (corner) {
+        const box = target.dict.get('CropBox') || target.inherited.get('CropBox') || target.dict.get('MediaBox') || target.inherited.get('MediaBox');
+        rect = stampRect(await doc.get(box), corner);
+      }
+    }
 
-    const taken = await fieldNames(doc, root);
-    let k = 1;
-    while (taken.has(`Signature${k}`)) k++;
-    const name = `Signature${k}`;
+    let name = existing && existing.name;
+    if (!name) {
+      const taken = new Set((await formFields(doc, root)).map(f => f.name));
+      let k = 1;
+      while (taken.has(`Signature${k}`)) k++;
+      name = `Signature${k}`;
+    }
 
     let next = n(doc.trailer.get('Size'));
     const add = () => next++;
     const objects = new Map(); // number → body text (or bytes for streams); new objects have generation 0
     const gens = new Map();    // number → generation, for objects that are rewritten
     const rewrite = (r, body) => { objects.set(r.ref[0], body); gens.set(r.ref[0], r.ref[1]); };
-    const sigNum = add(), fieldNum = add();
+    const sigNum = add();
     const ref = num => ({ ref: [num, 0] });
 
     const placeholderBR = '[0 0000000000 0000000000 0000000000]';
     const sigDict = `<</Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached /M ${pdfText(pdfDate(when))} /ByteRange ${placeholderBR} /Contents <${'0'.repeat(CONTENTS_BYTES * 2)}>>>`;
     objects.set(sigNum, sigDict);
 
-    const field = new Map([
-      ['Type', { name: 'Annot' }], ['Subtype', { name: 'Widget' }], ['FT', { name: 'Sig' }],
-      ['T', { str: new TextEncoder().encode(name) }], ['V', ref(sigNum)], ['F', { num: '132' }], ['P', target.ref],
-    ]);
-    if (corner) {
-      const box = target.dict.get('CropBox') || target.inherited.get('CropBox') || target.dict.get('MediaBox') || target.inherited.get('MediaBox');
-      const rect = stampRect(await doc.get(box), corner);
-      const w = rect[2] - rect[0], h = rect[3] - rect[1];
+    // The stamp: drawn upright (w × h as seen), turned by the page's /Rotate into the box.
+    let ap = null, rot = 0;
+    if (rect) {
+      rot = ((n(await doc.get(target.dict.get('Rotate') ?? target.inherited.get('Rotate'))) || 0) % 360 + 360) % 360;
+      if (rot % 90) rot = 0;
+      const side = rot === 90 || rot === 270;
+      const r2 = v => Math.round(v * 100) / 100;
+      const w = r2(side ? rect[3] - rect[1] : rect[2] - rect[0]), h = r2(side ? rect[2] - rect[0] : rect[3] - rect[1]);
+      const matrix = { 90: '0 1 -1 0 0 0', 180: '-1 0 0 -1 0 0', 270: '0 -1 1 0 0 0' }[rot];
       const fontNum = add(), apNum = add();
       objects.set(fontNum, '<</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>');
       const stream = stampStream(w, h, [`Signed by ${cert.subjectName || 'the card holder'}`, `Date: ${when.toISOString().slice(0, 16).replace('T', ' ')} UTC`, 'Signed with Card Signer']);
-      objects.set(apNum, concat(ascii(`<</Type /XObject /Subtype /Form /BBox [0 0 ${w} ${h}] /Resources <</Font <</Helv ${fontNum} 0 R>>>> /Length ${stream.length}>>\nstream\n`), stream, ascii('\nendstream')));
-      field.set('Rect', rect.map(v => ({ num: String(v) })));
-      field.set('AP', new Map([['N', ref(apNum)]]));
-    } else {
-      field.set('Rect', [0, 0, 0, 0].map(v => ({ num: String(v) })));
+      objects.set(apNum, concat(ascii(`<</Type /XObject /Subtype /Form /BBox [0 0 ${w} ${h}]${matrix ? ` /Matrix [${matrix}]` : ''} /Resources <</Font <</Helv ${fontNum} 0 R>>>> /Length ${stream.length}>>\nstream\n`), stream, ascii('\nendstream')));
+      ap = ref(apNum);
     }
-    objects.set(fieldNum, serialize(field));
+    const dressWidget = d => {
+      if (ap) d.set('AP', new Map([['N', ap]]));
+      if (ap && rot) d.set('MK', new Map([...(d.get('MK') instanceof Map ? d.get('MK') : []), ['R', { num: String(rot) }]]));
+    };
 
-    // The page lists the widget; the form lists the field.
-    const annots = target.dict.get('Annots');
-    if (annots && annots.ref) {
-      rewrite(annots, serialize([...(await doc.get(annots)), ref(fieldNum)]));
+    let fieldNum;
+    if (existing) {
+      // The form's own field: its value is the signature; its widget shows the stamp.
+      const fieldDict = new Map(existing.field.dict);
+      fieldDict.set('V', ref(sigNum));
+      const merged = existing.widget.ref.ref[0] === existing.field.ref.ref[0];
+      if (merged) dressWidget(fieldDict);
+      else {
+        const widgetDict = new Map(existing.widget.dict);
+        dressWidget(widgetDict);
+        rewrite(existing.widget.ref, serialize(widgetDict));
+      }
+      rewrite(existing.field.ref, serialize(fieldDict));
     } else {
-      const pageDict = new Map(target.dict);
-      pageDict.set('Annots', [...(annots || []), ref(fieldNum)]);
-      rewrite(target.ref, serialize(pageDict));
+      fieldNum = add();
+      const fieldDict = new Map([
+        ['Type', { name: 'Annot' }], ['Subtype', { name: 'Widget' }], ['FT', { name: 'Sig' }],
+        ['T', { str: new TextEncoder().encode(name) }], ['V', ref(sigNum)], ['F', { num: '132' }], ['P', target.ref],
+        ['Rect', (rect || [0, 0, 0, 0]).map(v => ({ num: String(v) }))],
+      ]);
+      dressWidget(fieldDict);
+      objects.set(fieldNum, serialize(fieldDict));
+
+      // The page lists the widget; the form lists the field.
+      const annots = target.dict.get('Annots');
+      if (annots && annots.ref) {
+        rewrite(annots, serialize([...(await doc.get(annots)), ref(fieldNum)]));
+      } else {
+        const pageDict = new Map(target.dict);
+        pageDict.set('Annots', [...(annots || []), ref(fieldNum)]);
+        rewrite(target.ref, serialize(pageDict));
+      }
     }
     const formRef = root.get('AcroForm');
     const form = new Map((await doc.get(formRef)) || []);
     const fieldsRef = form.get('Fields');
-    if (fieldsRef && fieldsRef.ref) rewrite(fieldsRef, serialize([...(await doc.get(fieldsRef)), ref(fieldNum)]));
-    else form.set('Fields', [...(fieldsRef || []), ref(fieldNum)]);
+    if (!existing) { // a form's own field is listed already
+      if (fieldsRef && fieldsRef.ref) rewrite(fieldsRef, serialize([...(await doc.get(fieldsRef)), ref(fieldNum)]));
+      else form.set('Fields', [...(fieldsRef || []), ref(fieldNum)]);
+    }
     form.set('SigFlags', { num: '3' });
     if (formRef && formRef.ref) rewrite(formRef, serialize(form));
     else {

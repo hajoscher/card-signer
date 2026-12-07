@@ -52,6 +52,33 @@
   .rows div:first-child { border-top: 0; }
   .rows span:first-child { color: var(--ink-2); }
   .rows span:last-child { text-align: right; font-weight: 500; overflow-wrap: anywhere; }
+  /* Step 1: the page with the stamp, next to the code */
+  main.wide { width: min(760px, calc(100% - 32px)); }
+  .split { display: flex; gap: 24px; margin-top: 12px; }
+  .viewer { width: 340px; flex: none; }
+  .side { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .side .buttons { margin-top: auto; padding-top: 16px; flex-wrap: wrap; }
+  .pager { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
+  .pager button { width: 28px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink-2); display: grid; place-items: center; }
+  .pager button:disabled { opacity: .35; cursor: default; }
+  .pager svg { width: 15px; height: 15px; }
+  .sheet { width: 340px; height: 440px; display: grid; place-items: center; background: var(--paper); border-radius: 8px; }
+  .stage { position: relative; background: #fff; box-shadow: 0 1px 6px rgba(20,30,50,.22); cursor: crosshair; touch-action: none; }
+  .stage canvas { display: block; }
+  .boxes { position: absolute; inset: 0; }
+  .hint { font-size: 12.5px; color: var(--ink-3); margin: 8px 0 0; min-height: 36px; }
+  .field { position: absolute; border: 1.5px dashed var(--action); background: rgba(42,87,192,.05); border-radius: 2px; color: var(--action); font: 600 11px/1 system-ui, sans-serif; padding: 0; cursor: pointer; overflow: hidden; }
+  .field:hover { background: rgba(42,87,192,.12); }
+  .stamp { position: absolute; border: 1.5px solid var(--action); background: rgba(42,87,192,.08); border-radius: 2px; color: #1D3A80; cursor: move; box-shadow: 0 0 0 3px rgba(42,87,192,.18); overflow: visible; }
+  .stamp:focus { outline: none; box-shadow: 0 0 0 3px rgba(42,87,192,.45); }
+  .stamp .lines { position: absolute; transform-origin: 0 0; line-height: 1.25; white-space: nowrap; overflow: hidden; color: #000; font-family: Helvetica, Arial, sans-serif; pointer-events: none; }
+  .stamp .hd { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid var(--action); }
+  .stamp .tl { left: -6px; top: -6px; cursor: nwse-resize; } .stamp .br { right: -6px; bottom: -6px; cursor: nwse-resize; }
+  .stamp .tr { right: -6px; top: -6px; cursor: nesw-resize; } .stamp .bl { left: -6px; bottom: -6px; cursor: nesw-resize; }
+  .stamp .bin { position: absolute; right: 10px; top: -14px; width: 26px; height: 26px; padding: 0; border-radius: 50%; background: #fff; border: 1px solid var(--line); box-shadow: 0 1px 4px rgba(20,30,50,.2); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }
+  .stamp .bin:hover { color: var(--bad); }
+  .stamp .bin svg { width: 14px; height: 14px; }
+  @media (max-width: 700px) { .split { flex-direction: column; } .viewer { width: auto; } }
   footer { font-size: 12.5px; color: var(--ink-3); margin-bottom: 24px; }
   footer a { color: inherit; }
   [hidden] { display: none !important; }
@@ -62,6 +89,9 @@
   <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5 16 12l-6.5 6.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
 </svg>
 
