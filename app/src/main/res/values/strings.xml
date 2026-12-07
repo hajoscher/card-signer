@@ -137,4 +137,60 @@
     <string name="pin_mode_each_body">You type it every time; it goes to the card once and is wiped. As the card intends. Recommended.</string>
     <string name="pin_mode_once_body">You type it once; the app keeps it in memory until the last signature of that request and gives it to the card before each one. Quicker, but the PIN stays in the phone\'s memory longer, and you don\'t confirm each signature.</string>
     <string name="pin_mode_footer">Either way the PIN is never saved, never sent to the computer, and only used for the signatures the request showed.</string>
+
+    <!-- Changing a PIN (mocks P1–P7) -->
+    <string name="settings_card">Your card</string>
+    <string name="settings_change_pin">Change a PIN</string>
+    <string name="change_title">Change a PIN</string>
+    <string name="change_which">Which PIN</string>
+    <string name="change_sig">Signature PIN</string>
+    <string name="change_sig_body">For signing documents.</string>
+    <string name="change_login">Login PIN</string>
+    <string name="change_login_body">For identifying yourself online.</string>
+    <string name="change_now">The PIN now</string>
+    <string name="change_letter">From the card\'s letter</string>
+    <string name="change_letter_body">A new card\'s start PIN.</string>
+    <string name="change_own">One I chose</string>
+    <string name="change_own_body">To replace your own PIN.</string>
+    <string name="change_old_letter_title">Enter the PIN from the letter</string>
+    <string name="change_old_letter_sig">The signature PIN in the letter that came with your card.</string>
+    <string name="change_old_letter_login">The login PIN in the letter that came with your card.</string>
+    <string name="change_old_own_sig">Enter your current signature PIN</string>
+    <string name="change_old_own_login">Enter your current login PIN</string>
+    <string name="change_old_own_body">It goes to the card once, together with the new one.</string>
+    <string name="change_new_sig">Choose your new signature PIN</string>
+    <string name="change_new_login">Choose your new login PIN</string>
+    <!-- %1$d to %2$d: the lengths the card allows, e.g. 6 to 8. -->
+    <string name="change_new_body">%1$d to %2$d digits. Not your birth date.</string>
+    <string name="change_again_title">Type the new PIN again</string>
+    <string name="change_again_body">To be sure it is the one you meant.</string>
+    <string name="change_mismatch">The two don\'t match. Choose the new PIN again.</string>
+    <string name="change_too_easy">Too easy to guess: not all one digit, and not a run like 123456.</string>
+    <string name="change_out_of_range">The card wants %1$d to %2$d digits. Choose the new PIN again.</string>
+    <string name="change_refused">The card didn\'t take this PIN. Choose another.</string>
+    <string name="change_tap_body">Keep it still until the PIN is changed.</string>
+    <string name="change_tap_changed">PIN changed</string>
+    <string name="change_done_title">PIN changed</string>
+    <string name="change_done_sig">Your signature PIN is changed.</string>
+    <string name="change_done_login">Your login PIN is changed.</string>
+    <string name="change_done_body">Use the new one from now on.\n\n{app} kept neither PIN.</string>
+    <string name="change_wrong_title">PIN not changed</string>
+    <string name="change_wrong_letter">The card refused the PIN from the letter.</string>
+    <string name="change_wrong_own">The card refused your current PIN.</string>
+    <plurals name="change_tries_left">
+        <item quantity="one">%d try left. Nothing was changed.</item>
+        <item quantity="other">%d tries left. Nothing was changed.</item>
+    </plurals>
+    <string name="change_check_letter">Check the letter: the signature PIN and the login PIN are different. After 3 wrong tries the card locks the PIN, and only the card issuer can unlock it.</string>
+    <string name="change_check_own">After 3 wrong tries the card locks the PIN, and only the card issuer can unlock it.</string>
+    <string name="change_locked_sig">Signature PIN locked</string>
+    <string name="change_locked_login">Login PIN locked</string>
+    <string name="change_locked_body">After 3 wrong tries the card locked it. Only the office that issued your card (Identità in Malta) can unlock it or send a new PIN.</string>
+    <string name="change_unsure_title">Not sure</string>
+    <string name="change_unsure_body">{app} can\'t tell whether the card took the new PIN: the card moved during the change.\n\nNext time you use this PIN, try the new one first. If the card refuses it, the old one still works. Don\'t guess further: each wrong try counts.</string>
+    <string name="change_moved_body">Nothing was changed. Hold it still against the middle of the phone\'s back, then try again.</string>
+    <string name="change_no_key_title">Can\'t change this PIN</string>
+    <string name="change_no_key_body">{app} found no PIN on this card that it can change.</string>
+    <!-- %s: the card's answer in brackets with a space before, e.g. " (6A80)", or empty. -->
+    <string name="change_other_body">The card gave an unexpected answer%s. Nothing was changed.</string>
 </resources>

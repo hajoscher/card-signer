@@ -7,11 +7,15 @@ import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.cardsigner.card.CardPin
 import dev.cardsigner.card.CardReadError
 import dev.cardsigner.card.CardSigner
 import dev.cardsigner.card.CertificateInfo
+import dev.cardsigner.card.NewPinRefused
 import dev.cardsigner.card.NoSigningKey
 import dev.cardsigner.card.OtherCard
+import dev.cardsigner.card.PinChange
+import dev.cardsigner.card.PinChangeFailed
 import dev.cardsigner.card.PinError
 import dev.cardsigner.card.SignStep
 import dev.cardsigner.link.Conversation
@@ -42,6 +46,22 @@ sealed interface Stage {
     }
     data object Settings : Stage
     data object PinSetting : Stage
+
+    // Changing a PIN (mocks P1–P7). [ChangeChoose]'s answers only set the words of the next screens.
+    data class ChangeChoose(val which: CardPin = CardPin.SIGNATURE, val fromLetter: Boolean = true) : Stage
+    data class ChangeCan(val wrong: Boolean = false) : Stage
+    /** One entry: the PIN now, the new one, or the new one again; with why the new one is asked again. */
+    data class ChangeEntry(
+        val kind: Kind, val which: CardPin, val fromLetter: Boolean, val range: IntRange = PinRules.DEFAULT_RANGE,
+        val mismatch: Boolean = false, val tooEasy: Boolean = false, val refused: Boolean = false, val outOfRange: Boolean = false,
+    ) : Stage {
+        enum class Kind { OLD, NEW, AGAIN }
+    }
+    data class ChangeTap(val found: Boolean = false, val busy: Boolean = false) : Stage
+    data class ChangeDone(val which: CardPin) : Stage
+    data class ChangeProblem(val kind: Kind, val which: CardPin, val fromLetter: Boolean, val triesLeft: Int = 0, val sw: String? = null) : Stage {
+        enum class Kind { WRONG, LOCKED, UNSURE, MOVED, NO_KEY, OTHER }
+    }
 }
 
 /**
@@ -163,6 +183,7 @@ class SignerFlow(private val app: Context) {
     // ── CAN and PIN ──
 
     fun canEntered(number: String) {
+        if (stage is Stage.ChangeCan) return changeCan(number)
         can = number
         once = settings.pinOnce
         val total = request?.signatures ?: return
@@ -187,8 +208,11 @@ class SignerFlow(private val app: Context) {
     // ── S6: the card ──
 
     fun onTag(tag: Tag) {
-        if (stage !is Stage.Tap) return
-        run(tag)
+        when (stage) {
+            is Stage.Tap -> run(tag)
+            is Stage.ChangeTap -> runChange(tag)
+            else -> {}
+        }
     }
 
     /** Debug builds: CAN 000000 signs with the test key, no card needed. */
@@ -267,12 +291,135 @@ class SignerFlow(private val app: Context) {
         stage = Stage.Tap(current = signed, total = total, certificateSent = certificateSent)
     }
 
+    // ── Changing a PIN (P1–P7) ──
+    //
+    // The CAN, the PIN now and the new PIN live in memory only until the change ends. The PIN now
+    // goes to the card once, together with the new one; a refused or unclear change is never sent
+    // again without the person typing again.
+
+    private var change = Stage.ChangeChoose()
+    private var oldPin: CharArray? = null
+    private var newPin: CharArray? = null
+    private val ranges = mutableMapOf<CardPin, IntRange>()
+
+    fun openPinChange() { clearSecrets(); stage = Stage.ChangeChoose() }
+
+    /** P1's Continue. */
+    fun changeChosen(which: CardPin, fromLetter: Boolean) {
+        change = Stage.ChangeChoose(which, fromLetter)
+        stage = Stage.ChangeCan()
+    }
+
+    private fun entry(kind: Stage.ChangeEntry.Kind) =
+        Stage.ChangeEntry(kind, change.which, change.fromLetter, ranges[change.which] ?: PinRules.DEFAULT_RANGE)
+
+    private fun changeCan(number: String) {
+        can = number
+        // After a refused CAN the PINs typed are still here (none went to the card).
+        stage = if (oldPin != null && newPin != null) Stage.ChangeTap() else entry(Stage.ChangeEntry.Kind.OLD)
+    }
+
+    /** P2–P4: one entry typed. */
+    fun changeEntered(pin: CharArray) {
+        val s = stage as? Stage.ChangeEntry ?: return pin.fill('0')
+        when (s.kind) {
+            Stage.ChangeEntry.Kind.OLD -> { oldPin?.fill('0'); oldPin = pin; stage = entry(Stage.ChangeEntry.Kind.NEW) }
+            Stage.ChangeEntry.Kind.NEW -> {
+                if (PinRules.tooEasy(pin) || pin.size !in s.range) { pin.fill('0'); stage = entry(Stage.ChangeEntry.Kind.NEW).copy(tooEasy = true); return }
+                newPin?.fill('0'); newPin = pin
+                stage = entry(Stage.ChangeEntry.Kind.AGAIN)
+            }
+            Stage.ChangeEntry.Kind.AGAIN -> {
+                val same = newPin?.contentEquals(pin) == true
+                pin.fill('0')
+                if (same) stage = Stage.ChangeTap()
+                else { newPin?.fill('0'); newPin = null; stage = entry(Stage.ChangeEntry.Kind.NEW).copy(mismatch = true) }
+            }
+        }
+    }
+
+    private fun runChange(tag: Tag) {
+        val s = stage as? Stage.ChangeTap ?: return
+        if (s.busy || !busy.compareAndSet(false, true)) return
+        val number = can ?: return busy.set(false)
+        val old = oldPin?.copyOf() ?: return busy.set(false)
+        val new = newPin?.copyOf() ?: return busy.set(false).also { old.fill('0') }
+        val which = change.which
+        stage = s.copy(busy = true)
+        thread(name = "card") {
+            try {
+                // changePins wipes both copies.
+                CardSigner().changePins(tag, number, listOf(PinChange(which, old, new))) { step ->
+                    if (step == null) main.post { (stage as? Stage.ChangeTap)?.let { stage = it.copy(found = true) } }
+                }
+                main.post { clearSecrets(); stage = Stage.ChangeDone(which) }
+            } catch (e: Throwable) {
+                if (BuildConfig.DEBUG) android.util.Log.d("SignerFlow", "PIN change stopped: ${e.javaClass.simpleName}/${(e as? PinChangeFailed)?.reason?.javaClass?.simpleName}")
+                main.post { changeFailed(e) }
+            } finally {
+                old.fill('0'); new.fill('0')
+                busy.set(false)
+            }
+        }
+    }
+
+    private fun changeFailed(e: Throwable) {
+        val (which, letter) = change
+        fun problem(kind: Stage.ChangeProblem.Kind, triesLeft: Int = 0, sw: String? = null) {
+            stage = Stage.ChangeProblem(kind, which, letter, triesLeft, sw)
+        }
+        val reason = (e as? PinChangeFailed)?.reason ?: e
+        when (reason) {
+            // P6: the CAN stays for "Try again"; both PINs are typed again.
+            is PinError.Wrong -> { clearChangePins(); problem(Stage.ChangeProblem.Kind.WRONG, reason.triesLeft) }
+            is PinError.Locked -> { clearSecrets(); problem(Stage.ChangeProblem.Kind.LOCKED) }
+            is PinError.Unsure -> { clearSecrets(); problem(Stage.ChangeProblem.Kind.UNSURE) }
+            // The card didn't count the PIN now: it stays, and the new one is chosen again.
+            is NewPinRefused -> {
+                reason.range?.let { ranges[which] = it }
+                newPin?.fill('0'); newPin = null
+                stage = entry(Stage.ChangeEntry.Kind.NEW).copy(refused = reason.range == null, outOfRange = reason.range != null)
+            }
+            is CardReadError.WrongCan -> { can = null; stage = Stage.ChangeCan(wrong = true) }
+            // Nothing was sent yet: the same PINs, a new tap.
+            is CardReadError.CardMoved -> problem(Stage.ChangeProblem.Kind.MOVED)
+            is NoSigningKey, is CardReadError.NotSupported -> { clearSecrets(); problem(Stage.ChangeProblem.Kind.NO_KEY) }
+            else -> { clearSecrets(); problem(Stage.ChangeProblem.Kind.OTHER, sw = reason.message?.substringAfter("SW ", "")?.take(4)?.takeIf { it.isNotEmpty() }) }
+        }
+    }
+
+    /** P6's and the moved card's "Try again". */
+    fun changeAgain() {
+        val s = stage as? Stage.ChangeProblem ?: return
+        stage = when (s.kind) {
+            Stage.ChangeProblem.Kind.WRONG -> if (can != null) entry(Stage.ChangeEntry.Kind.OLD) else Stage.ChangeCan()
+            Stage.ChangeProblem.Kind.MOVED -> if (can != null && oldPin != null && newPin != null) Stage.ChangeTap() else Stage.ChangeCan()
+            else -> return
+        }
+    }
+
+    private fun endChange() { clearSecrets(); stage = Stage.Settings }
+
+    private fun clearChangePins() {
+        oldPin?.fill('0'); oldPin = null
+        newPin?.fill('0'); newPin = null
+    }
+
     // ── Back, close ──
 
     fun back() {
         when (val s = stage) {
             is Stage.Scan, Stage.Settings, is Stage.NotFound, Stage.BluetoothOff, Stage.BluetoothDenied -> { endSession(); stage = Stage.Home }
             Stage.PinSetting -> stage = Stage.Settings
+            is Stage.ChangeChoose -> endChange()
+            is Stage.ChangeCan -> { clearSecrets(); stage = change }
+            is Stage.ChangeEntry -> when (s.kind) {
+                Stage.ChangeEntry.Kind.OLD -> { clearSecrets(); stage = Stage.ChangeCan() }
+                Stage.ChangeEntry.Kind.NEW -> { oldPin?.fill('0'); oldPin = null; stage = entry(Stage.ChangeEntry.Kind.OLD) }
+                Stage.ChangeEntry.Kind.AGAIN -> { newPin?.fill('0'); newPin = null; stage = entry(Stage.ChangeEntry.Kind.NEW) }
+            }
+            is Stage.ChangeTap -> if (!s.busy) { newPin?.fill('0'); newPin = null; stage = entry(Stage.ChangeEntry.Kind.NEW) }
+            is Stage.ChangeDone, is Stage.ChangeProblem -> endChange()
             is Stage.Connecting -> { endSession(); stage = Stage.Home }
             is Stage.Request -> decline()
             is Stage.Can -> stage = Stage.Request(computer, request ?: return close())
@@ -286,6 +433,7 @@ class SignerFlow(private val app: Context) {
     /** Ends whatever runs: tells a connected computer the person stopped. */
     fun close() {
         endSession()
+        clearSecrets() // also a PIN change's, which has no session
         stage = Stage.Home
     }
 
@@ -304,6 +452,7 @@ class SignerFlow(private val app: Context) {
 
     private fun clearSecrets() {
         clearPins()
+        clearChangePins()
         can = null
     }
 

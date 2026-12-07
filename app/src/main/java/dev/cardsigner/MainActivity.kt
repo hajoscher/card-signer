@@ -27,6 +27,12 @@ import dev.cardsigner.ui.screens.Actions
 import dev.cardsigner.ui.screens.BluetoothDeniedScreen
 import dev.cardsigner.ui.screens.BluetoothOffScreen
 import dev.cardsigner.ui.screens.CanScreen
+import dev.cardsigner.ui.screens.ChangeCanScreen
+import dev.cardsigner.ui.screens.ChangeChooseScreen
+import dev.cardsigner.ui.screens.ChangeDoneScreen
+import dev.cardsigner.ui.screens.ChangeEntryScreen
+import dev.cardsigner.ui.screens.ChangeProblemScreen
+import dev.cardsigner.ui.screens.ChangeTapScreen
 import dev.cardsigner.ui.screens.ConnectingScreen
 import dev.cardsigner.ui.screens.DoneScreen
 import dev.cardsigner.ui.screens.HomeScreen
@@ -74,6 +80,10 @@ class MainActivity : ComponentActivity() {
             appSettings = { startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) },
             setPinOnce = { flow.settings.pinOnce = it; pinOnce = it },
             clearRecent = { flow.settings.clearRecent(); changes++ },
+            pinChange = flow::openPinChange,
+            changeChosen = flow::changeChosen,
+            changeEntered = flow::changeEntered,
+            changeAgain = flow::changeAgain,
         )
         setContent {
             AppTheme {
@@ -101,6 +111,12 @@ class MainActivity : ComponentActivity() {
                     is Stage.Problem -> ProblemScreen(s, a)
                     Stage.Settings -> { changes; SettingsScreen(flow.settings, flow.settings.recent().size, a) }
                     Stage.PinSetting -> PinSettingScreen(pinOnce, a)
+                    is Stage.ChangeChoose -> ChangeChooseScreen(s, a)
+                    is Stage.ChangeCan -> ChangeCanScreen(s, a)
+                    is Stage.ChangeEntry -> ChangeEntryScreen(s, a)
+                    is Stage.ChangeTap -> { NfcReaderMode(); ChangeTapScreen(s, a) }
+                    is Stage.ChangeDone -> ChangeDoneScreen(s, a)
+                    is Stage.ChangeProblem -> ChangeProblemScreen(s, a)
                 }
             }
         }

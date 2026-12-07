@@ -88,12 +88,16 @@ class Actions(
     val appSettings: () -> Unit,
     val setPinOnce: (Boolean) -> Unit,
     val clearRecent: () -> Unit,
+    val pinChange: () -> Unit,
+    val changeChosen: (dev.cardsigner.card.CardPin, Boolean) -> Unit,
+    val changeEntered: (CharArray) -> Unit,
+    val changeAgain: () -> Unit,
 )
 
 @Composable
-private fun StepOf(n: Int) = Text(L.s(R.string.sign_step_of, n, 3), style = Type.Small.copy(color = Pc.Ink3), modifier = Modifier.padding(end = 8.dp))
+internal fun StepOf(n: Int, total: Int = 3) = Text(L.s(R.string.sign_step_of, n, total), style = Type.Small.copy(color = Pc.Ink3), modifier = Modifier.padding(end = 8.dp))
 
-private fun bold(head: String, rest: String) = buildAnnotatedString {
+internal fun bold(head: String, rest: String) = buildAnnotatedString {
     pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold)); append(head); pop()
     if (rest.isNotEmpty()) { append(" "); append(rest) }
 }
@@ -135,7 +139,7 @@ fun HomeScreen(recent: List<Recent>, a: Actions) = ScreenColumn {
 }
 
 @Composable
-private fun Section(text: String) =
+internal fun Section(text: String) =
     Text(text, style = Type.Small.copy(color = Pc.Ink, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(start = 2.dp, top = 16.dp, bottom = 6.dp))
 
 /** The mock's laptop with a code, the phone and the card. */
@@ -219,15 +223,19 @@ private fun PagePicture() = Canvas(Modifier.size(44.dp, 58.dp)) {
 // ── CAN, PIN (S5, S5b) ──
 
 @Composable
-fun CanScreen(s: Stage.Can, a: Actions) = ScreenColumn {
-    var can by remember(s) { mutableStateOf("") }
-    NavBar(L.s(R.string.sign_title), onBack = a.back) { StepOf(1) }
+fun CanScreen(s: Stage.Can, a: Actions) = CanEntry(s, s.wrong, L.s(R.string.sign_title), 1, 3, a)
+
+/** The card number, when signing (S5) and when changing a PIN (P1's step 2). [key]: a new screen clears the boxes. */
+@Composable
+internal fun CanEntry(key: Any, wrong: Boolean, navTitle: String, step: Int, steps: Int, a: Actions) = ScreenColumn {
+    var can by remember(key) { mutableStateOf("") }
+    NavBar(navTitle, onBack = a.back) { StepOf(step, steps) }
     Text(L.s(R.string.can_title), style = Type.Title.copy(fontSize = 18.sp), modifier = Modifier.padding(top = 6.dp))
     Spacer(Modifier.height(4.dp))
     Text(L.s(R.string.can_body), style = Type.Small)
     CodeBoxes(can)
     // Always the same height: an error doesn't move the keypad.
-    Hint(if (s.wrong) L.s(R.string.can_wrong) else "", error = true)
+    Hint(if (wrong) L.s(R.string.can_wrong) else "", error = true)
     Spacer(Modifier.weight(1f))
     Keypad(
         keyHeight = 48.dp,
@@ -292,7 +300,7 @@ fun TapScreen(s: Stage.Tap, a: Actions) = ScreenColumn {
 }
 
 @Composable
-private fun StepLine(text: String, done: Boolean, now: Boolean) {
+internal fun StepLine(text: String, done: Boolean, now: Boolean) {
     Row(Modifier.padding(vertical = 5.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(20.dp).clip(CircleShape)
@@ -307,7 +315,7 @@ private fun StepLine(text: String, done: Boolean, now: Boolean) {
 
 /** Pluma's picture: the card against the middle of the phone's back. */
 @Composable
-private fun PhoneAndCard(modifier: Modifier) = Box(modifier.size(150.dp, 150.dp)) {
+internal fun PhoneAndCard(modifier: Modifier) = Box(modifier.size(150.dp, 150.dp)) {
     Canvas(Modifier.size(150.dp, 150.dp)) {
         val u = size.width / 220f
         drawRoundRect(Pc.Ink, Offset(55 * u, 0f), Size(110 * u, 210 * u), CornerRadius(16 * u))
@@ -340,8 +348,8 @@ fun DoneScreen(s: Stage.Done, a: Actions) = ScreenColumn {
 // ── S8–S11, card problems ──
 
 @Composable
-private fun Message(icon: ImageVector, tint: Color, title: String, body: String, a: Actions, buttons: @Composable () -> Unit) = ScreenColumn {
-    NavBar(L.s(R.string.sign_title), onBack = a.back)
+internal fun Message(icon: ImageVector, tint: Color, title: String, body: String, a: Actions, navTitle: String = L.s(R.string.sign_title), buttons: @Composable () -> Unit) = ScreenColumn {
+    NavBar(navTitle, onBack = a.back)
     CenteredMessage(icon, tint, 52.dp, title, body)
     Spacer(Modifier.weight(1f))
     buttons()
@@ -413,6 +421,10 @@ fun SettingsScreen(settings: Settings, recentCount: Int, a: Actions) = ScreenCol
         Card {
             Row1(L.s(R.string.settings_pin), L.s(if (settings.pinOnce) R.string.pin_mode_once else R.string.pin_mode_each) + " ›", onClick = a.pinSetting)
         }
+        Section(L.s(R.string.settings_card))
+        Card {
+            Row1(L.s(R.string.settings_change_pin), "›", onClick = a.pinChange)
+        }
         Section(L.s(R.string.settings_phone))
         Card {
             Row1(L.s(R.string.settings_recent), L.s(R.string.settings_clear), action = recentCount > 0, onClick = if (recentCount > 0) a.clearRecent else null)
@@ -423,7 +435,7 @@ fun SettingsScreen(settings: Settings, recentCount: Int, a: Actions) = ScreenCol
 }
 
 @Composable
-private fun Card(content: @Composable () -> Unit) =
+internal fun Card(content: @Composable () -> Unit) =
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Pc.Surface).border(1.dp, Pc.Line, RoundedCornerShape(12.dp))) { content() }
 
 @Composable
@@ -438,7 +450,7 @@ private fun Perm(icon: ImageVector, title: Int, body: Int) {
 }
 
 @Composable
-private fun Row1(label: String, value: String, action: Boolean = false, onClick: (() -> Unit)? = null) {
+internal fun Row1(label: String, value: String, action: Boolean = false, onClick: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -461,7 +473,7 @@ fun PinSettingScreen(once: Boolean, a: Actions) = ScreenColumn(background = Pc.P
 }
 
 @Composable
-private fun Choice(title: String, body: String, selected: Boolean, onClick: () -> Unit) {
+internal fun Choice(title: String, body: String, selected: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Box(
             Modifier.padding(top = 1.dp).size(20.dp).clip(CircleShape)

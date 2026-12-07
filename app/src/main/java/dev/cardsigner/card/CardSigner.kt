@@ -22,7 +22,7 @@ class CardSignatures(val certificate: X509Certificate, val signatures: List<Byte
 
 /**
  * Signs SHA-256 hashes with the signing key of a Maltese eID or residence card (from Pluma,
- * ewallet's card/CardSigner.kt; signing only),
+ * ewallet's card/CardSigner.kt; signing and changing a PIN),
  * as in the tender's "Sample Code APDU Command Set" (CT2274/2026, Appendix II):
  *
  * 1. PACE with the card access number (CAN).
@@ -142,6 +142,98 @@ class CardSigner {
         } finally {
             pins.forEach { it.fill('0') }
             runCatching { cardService.close() }
+        }
+    }
+
+    /**
+     * PINs replaced with the person's own (mocks P1–P7; Pluma's code), in the order
+     * of [changes], one session: PACE with the CAN, the PINs from the card's PKCS#15 directories,
+     * then for each the ISO PIN update `00 24 00 ref` with old || new (as rehearsed on a residence
+     * card, 6 Dec 2026). Each current PIN is sent once and never again on its own; the first refusal
+     * stops the rest. Lengths are checked against the card's before anything is sent.
+     *
+     * [onStep] gets null once the card is found, then each PIN once the card has taken it.
+     */
+    fun changePins(tag: Tag, can: String, changes: List<PinChange>, onStep: (CardPin?) -> Unit) {
+        val isoDep = IsoDep.get(tag) ?: throw CardReadError.NotSupported("not ISO 14443-4")
+        isoDep.timeout = 15_000
+        val cardService = IsoDepCardService(isoDep)
+        try {
+            cardService.open()
+            var service = newService(cardService)
+            onStep(null)
+            val paceInfos = readPaceInfos(service)
+            doPace(service, can, paceInfos)
+            val (prkdf, aodf) = try {
+                readDirectories(service)
+            } catch (e: IOException) {
+                if (isConnectionLost(e, cardService)) throw e
+                throw NoSigningKey(e)
+            }
+            val signing = Pkcs15.signing(prkdf, aodf) ?: throw NoSigningKey()
+            val pins = mapOf(CardPin.SIGNATURE to signing.pin, CardPin.AUTHENTICATION to Pkcs15.authentication(aodf, signing.pin))
+            debug("PINs: " + pins.entries.joinToString { (k, p) -> "$k " + (p?.let { "%02X (%d–%d, path %s)".format(it.reference, it.minLength, it.maxLength, it.path.joinToString("/") { f -> "%04X".format(f) }) } ?: "none") })
+            // Everything checked before the first PIN goes to the card.
+            changes.forEach { c ->
+                val pin = pins[c.which] ?: throw NoSigningKey(IOException("No ${c.which} PIN"))
+                if (!pin.supported) throw NoSigningKey(IOException("PIN type ${pin.type}"))
+                if (c.new.size !in pin.minLength..pin.maxLength || c.old.size > pin.maxLength) throw PinChangeFailed(c.which, NewPinRefused(pin.minLength..pin.maxLength))
+            }
+            changes.forEach { c ->
+                val pin = pins.getValue(c.which)!!
+                val sw = if (c.which == CardPin.SIGNATURE) {
+                    selectSigningDf(service)
+                    updatePin(service, c, pin)
+                } else {
+                    // Without a path the PIN sits in the PKCS#15 application (5015); failing that, the MF.
+                    listOf(0x3F00, 0x5015).forEach { selectWrapped(service, 0x00, it) }
+                    updatePin(service, c, pin).let { first ->
+                        if (first != 0x6A88) first else {
+                            // "Reference not found": the PIN wasn't checked. Once more, in the MF.
+                            service = freshSession(cardService, can, paceInfos)
+                            selectWrapped(service, 0x00, 0x3F00)
+                            updatePin(service, c, pin)
+                        }
+                    }
+                }
+                val reason: Exception? = when {
+                    sw == 0x9000 -> null
+                    sw and 0xFFF0 == 0x63C0 -> if (sw and 0x0F == 0) PinError.Locked() else PinError.Wrong(sw and 0x0F)
+                    sw == 0x6983 -> PinError.Locked()
+                    sw == 0x6A80 -> NewPinRefused()
+                    else -> IOException("PIN update: SW %04X".format(sw))
+                }
+                if (reason != null) throw PinChangeFailed(c.which, reason)
+                onStep(c.which)
+            }
+        } catch (e: PinChangeFailed) {
+            throw e
+        } catch (e: NoSigningKey) {
+            throw e
+        } catch (e: CardReadError) {
+            throw e
+        } catch (e: Exception) {
+            throw if (isConnectionLost(e, cardService)) CardReadError.CardMoved(e) else e
+        } finally {
+            changes.forEach { it.old.fill('0'); it.new.fill('0') }
+            runCatching { cardService.close() }
+        }
+    }
+
+    /** One PIN update, its answer's status word; an answer that never came is [PinError.Unsure]. */
+    private fun updatePin(service: PassportService, c: PinChange, pin: Pkcs15.Pin): Int {
+        val old = pin.encode(c.old)
+        val new = pin.encode(c.new)
+        val data = old + new
+        try {
+            val rsp = sendWrapped(service, CommandAPDU(0x00, 0x24, 0x00, pin.reference, data))
+            debug("PIN update %02X: SW %04X".format(pin.reference, rsp.sw))
+            return rsp.sw
+        } catch (e: Exception) {
+            debug("PIN update %02X: no clear answer (%s)".format(pin.reference, e.javaClass.simpleName))
+            throw PinChangeFailed(c.which, PinError.Unsure())
+        } finally {
+            old.fill(0); new.fill(0); data.fill(0)
         }
     }
 
