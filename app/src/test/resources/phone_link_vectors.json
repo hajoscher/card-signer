@@ -1,0 +1,22 @@
+{
+  "about": "Card Signer protocol v1 test values (docs/PHONE_SIGNER_SPEC.md). Private keys are scalars in hex; all else hex or text.",
+  "computer_private": "0e098c46969d67bdb4caca9ca7c20930a003adc7df69716ef9ce5aad72d17f4d",
+  "phone_private": "5cd4a7368e006e65393b12a4831151226178830e985faf1005de59420277a3c7",
+  "secret": "780f0af6933f141deff5cb6654652940",
+  "computer_name": "test-pc",
+  "qr_text": "CARDSIGN1:BOi_00QF0kcvZ1zMnDyHP42J2USBtaS0hrh4JJ_v-tcK4yS1z22ErKdXzx_lSIdilTk1Kzlan0gSAOXkP6kcgAF4Dwr2kz8UHe_1y2ZUZSlA:test-pc",
+  "service_uuid": "d33d9ec2-7e9e-4877-9c42-c476fbd41a55",
+  "phone_public": "04125a87bca7ccb2f431ab6753b0e7884465be97ebf705a0d87aa5e962ae661fb0e149a1bd4012c19244505124118059c15dfad11c32f59d04cfeebf6ff8f0bc01",
+  "ecdh_shared": "a6f30fa4dd9f486e47ece3c70df734cda2be73b0459bc135c26e07a5c5f32199",
+  "key_to_phone": "12c31288c680638933abbe97710a2ae6c383bd3840c9244d5e496e082a24f82e",
+  "key_to_computer": "61eff6a33bd101532ce27a09be22b3433119f6a507cd67dd30667a0cabd3c79d",
+  "hello_to_phone_plain": "{\"op\":\"hello\",\"v\":1,\"name\":\"test-pc\"}",
+  "hello_to_phone_sealed": "368cb77c5ef726c6ca4c3bc3aa3d79e88b899a716b1d11a022506d8b2dbea219d4bae7b6995a8fcf62eb26377f1b40cb7d72a32859",
+  "hello_to_computer_plain": "{\"op\":\"hello\",\"v\":1,\"app\":\"FakePhone\"}",
+  "hello_to_computer_sealed": "8f7ffd2b598a5274e5eab759145279180860a829e7aea630d44b6ccbe563fbf62a470ee40e8a02b5e7e15a9ca0393a783ed90a640abd",
+  "framed_hello_to_phone_pieces_of_20": [
+    "0035368cb77c5ef726c6ca4c3bc3aa3d79e88b89",
+    "9a716b1d11a022506d8b2dbea219d4bae7b6995a",
+    "8fcf62eb26377f1b40cb7d72a32859"
+  ]
+}
