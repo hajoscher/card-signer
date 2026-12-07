@@ -67,8 +67,8 @@ class Conversation(context: Context, qrText: String, private val appName: String
 
     fun sendCertificate(der: ByteArray) = send { session.certificate(der) }
 
-    /** The hash for signature [index], waiting up to [timeoutMs]; LinkError if it doesn't come. */
-    fun nextHash(index: Int, timeoutMs: Long = 20_000): ByteArray {
+    /** The hash for signature [index], waiting up to [timeoutMs] (the computer timestamps the one before); LinkError if it doesn't come. */
+    fun nextHash(index: Int, timeoutMs: Long = 60_000): ByteArray {
         val m = hashes.poll(timeoutMs, TimeUnit.MILLISECONDS) ?: throw LinkError("timeout", "no hash $index")
         if (m !is FromComputer.Sign || m.index != index) throw LinkError("bad_message", "no hash $index")
         return m.sha256
