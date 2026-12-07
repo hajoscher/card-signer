@@ -1,5 +1,5 @@
 /*
- * The demo page (mocks D1–D3): choose a PDF, scan the code with Card Signer, connect, sign,
+ * The demo page (mocks D1–D3): choose a PDF, scan the code with Card Signer, then connect, sign,
  * download. Everything happens in this browser; nothing is sent anywhere but to the phone.
  * Licence: EUPL-1.2.
  */
@@ -102,21 +102,34 @@ const CardSignerApp = (() => {
     state.codeTimer = null;
   }
 
+  /** Step 1: the code alone. A new one every 2 minutes, until the person says it's scanned. */
   async function ready() {
     show(`<h1>${esc(state.file.name)} <span class="meta">· ${state.pages} ${state.pages === 1 ? 'page' : 'pages'}</span></h1>
       <label class="inline">Stamp: <select id="stamp">${STAMPS.map(([v, t]) => `<option value="${v}"${v === state.stamp ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <div class="row">
         <div class="qr" id="qr"></div>
-        <div><p>Scan this with <b>Card Signer</b> on your phone, then:</p>
-          <button class="primary" id="connect">Connect to my phone</button></div>
+        <p>Open <b>Card Signer</b> on your phone and scan this code.</p>
       </div>
-      <div class="buttons"><button class="text" id="other">Choose another PDF</button></div>`);
+      <div class="buttons"><button class="primary" id="scanned">I’ve scanned it</button>
+        <button class="text" id="other">Choose another PDF</button></div>`);
     $('#stamp').addEventListener('change', e => { state.stamp = e.target.value; });
-    $('#connect').addEventListener('click', run);
+    $('#scanned').addEventListener('click', connectStep);
     $('#other').addEventListener('click', choose);
     await newCode();
     stopCode();
     state.codeTimer = setInterval(newCode, CODE_LIFETIME_MS); // a code is good for 2 minutes
+  }
+
+  /** Step 2: the phone has the code and waits; the browser's chooser finds it by that code. */
+  function connectStep() {
+    stopCode(); // the phone holds this code now: a new one would not find it
+    show(`<h1>${esc(state.file.name)} <span class="meta">· ${state.pages} ${state.pages === 1 ? 'page' : 'pages'}</span></h1>
+      <p>Your phone is waiting for this computer. Keep Card Signer open.</p>
+      <p>The browser then lists one device, perhaps as “Unknown or unsupported device”: pick it and press <b>Pair</b>.</p>
+      <div class="buttons"><button class="primary" id="connect">Connect to my phone</button>
+        <button class="text" id="again">Show the code again</button></div>`);
+    $('#connect').addEventListener('click', run);
+    $('#again').addEventListener('click', ready);
   }
 
   function progress(steps, now) {
@@ -135,7 +148,7 @@ const CardSignerApp = (() => {
     try {
       link = await L.bluetooth(handshake); // the browser's chooser
     } catch (e) {
-      if (e && e.name === 'NotFoundError') return ready(); // the chooser was closed
+      if (e && e.name === 'NotFoundError') return connectStep(); // the chooser was closed: the phone still waits
       return stopped(e);
     }
     try {
@@ -200,5 +213,5 @@ const CardSignerApp = (() => {
   }
 
   if (typeof document !== 'undefined') start();
-  return { explain, state, show, choose, ready, progress, done, stopped };
+  return { explain, state, show, choose, ready, connectStep, progress, done, stopped };
 })();
