@@ -59,6 +59,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/LICENSE.md"
@@ -81,6 +85,12 @@ dependencies {
     implementation(libs.bouncycastle.prov)
     implementation(libs.bouncycastle.util)
 
+    // Signing a PDF on the phone (mocks F1–F7): PDFBox for the PDF, Bouncy Castle for its CMS
+    implementation(libs.pdfbox.android) {
+        exclude(group = "org.bouncycastle") // the same classes as bcprov/bcpkix-jdk18on above, newer
+    }
+    implementation(libs.bouncycastle.pkix)
+
     // The computer's QR code: CameraX and zxing, no Google Play services
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
@@ -90,4 +100,5 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
+    testImplementation(libs.robolectric)
 }

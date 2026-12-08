@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -75,6 +76,8 @@ import java.util.Date
 /** What the screens can ask for; the activity and the flow do it. */
 class Actions(
     val scan: () -> Unit,
+    /** F1: the phone's file picker for a PDF. */
+    val pickPdf: () -> Unit,
     val settings: () -> Unit,
     val pinSetting: () -> Unit,
     val back: () -> Unit,
@@ -112,11 +115,12 @@ internal fun bold(head: String, rest: String) = buildAnnotatedString {
 @Composable
 fun HomeScreen(recent: List<Recent>, a: Actions) = ScreenColumn {
     NavBar(L.appName) { IconBtn(PIcons.Settings, L.s(R.string.home_settings), a.settings) }
-    LaptopPhoneCard(Modifier.align(Alignment.CenterHorizontally).padding(top = 18.dp, bottom = 14.dp))
+    // F1: "Sign for a computer" is hidden until the phone gets the document itself (B, to be decided).
+    PdfPhoneCard(Modifier.align(Alignment.CenterHorizontally).padding(top = 18.dp, bottom = 14.dp))
     Text(L.s(R.string.home_title), style = Type.Title.copy(fontSize = 18.sp, textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth())
-    Text(L.s(R.string.home_body), style = Type.Small.copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp))
+    Text(L.s(R.string.home_pdf_body), style = Type.Small.copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp))
     Spacer(Modifier.height(12.dp))
-    PBtn(L.s(R.string.home_scan), a.scan, Modifier.fillMaxWidth(), icon = PIcons.Scan)
+    PBtn(L.s(R.string.home_sign_pdf), a.pickPdf, Modifier.fillMaxWidth(), icon = PIcons.Sign)
     if (recent.isNotEmpty()) {
         Section(L.s(R.string.home_recent))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Pc.Surface).border(1.dp, Pc.Line, RoundedCornerShape(12.dp))) {
@@ -128,7 +132,11 @@ fun HomeScreen(recent: List<Recent>, a: Actions) = ScreenColumn {
                     }
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                         Text(r.title, style = Type.BodyStrong.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(L.p(if (r.demo) R.plurals.home_recent_line_demo else R.plurals.home_recent_line, r.signatures, r.computer), style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val line = when {
+                            r.onPhone -> L.s(if (r.demo) R.string.home_recent_phone_demo else R.string.home_recent_phone)
+                            else -> L.p(if (r.demo) R.plurals.home_recent_line_demo else R.plurals.home_recent_line, r.signatures, r.computer)
+                        }
+                        Text(line, style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(DateFormat.getDateInstance(DateFormat.SHORT).format(Date(r.time)), style = Type.Tiny)
                 }
@@ -147,7 +155,29 @@ fun HomeScreen(recent: List<Recent>, a: Actions) = ScreenColumn {
 internal fun Section(text: String) =
     Text(text, style = Type.Small.copy(color = Pc.Ink, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(start = 2.dp, top = 16.dp, bottom = 6.dp))
 
+/** F1's picture: a PDF with a stamp, an arrow, the phone with the card. */
+@Composable
+private fun PdfPhoneCard(modifier: Modifier) = Canvas(modifier.size(190.dp, 100.dp)) {
+    val u = size.width / 210f
+    fun r(x: Float, y: Float, w: Float, h: Float, c: Color, rad: Float = 0f) = drawRoundRect(c, Offset(x * u, y * u), Size(w * u, h * u), CornerRadius(rad * u))
+    r(14f, 10f, 68f, 88f, Color.White, 4f)
+    drawRoundRect(Pc.Ink, Offset(14 * u, 10 * u), Size(68 * u, 88 * u), CornerRadius(4 * u), style = Stroke(2.5f * u))
+    r(24f, 22f, 36f, 5f, Color(0xFFAEB8C6), 2f)
+    r(24f, 34f, 48f, 3.5f, Color(0xFFD5DBE4), 1.7f); r(24f, 42f, 48f, 3.5f, Color(0xFFD5DBE4), 1.7f); r(24f, 50f, 40f, 3.5f, Color(0xFFD5DBE4), 1.7f)
+    r(40f, 72f, 34f, 14f, Pc.ActionSoft, 2f)
+    drawRoundRect(Pc.Action, Offset(40 * u, 72 * u), Size(34 * u, 14 * u), CornerRadius(2 * u), style = Stroke(1.8f * u))
+    r(138f, 8f, 52f, 96f, Pc.Ink, 9f)
+    rotate(-8f, Offset(163 * u, 74 * u)) {
+        r(128f, 52f, 70f, 44f, Pc.Paper, 5f)
+        drawRoundRect(Pc.Action, Offset(128 * u, 52 * u), Size(70 * u, 44 * u), CornerRadius(5 * u), style = Stroke(2f * u))
+    }
+    drawLine(Pc.Action, Offset(96 * u, 52 * u), Offset(118 * u, 52 * u), 2.4f * u, StrokeCap.Round)
+    drawLine(Pc.Action, Offset(110 * u, 44 * u), Offset(118 * u, 52 * u), 2.4f * u, StrokeCap.Round)
+    drawLine(Pc.Action, Offset(110 * u, 60 * u), Offset(118 * u, 52 * u), 2.4f * u, StrokeCap.Round)
+}
+
 /** The mock's laptop with a code, the phone and the card. */
+@Suppress("unused") // for "Sign for a computer", hidden for now (F1)
 @Composable
 private fun LaptopPhoneCard(modifier: Modifier) = Canvas(modifier.size(210.dp, 110.dp)) {
     val u = size.width / 210f
@@ -228,7 +258,7 @@ private fun PagePicture() = Canvas(Modifier.size(44.dp, 58.dp)) {
 // ── CAN, PIN (S5, S5b) ──
 
 @Composable
-fun CanScreen(s: Stage.Can, a: Actions) = CanEntry(s, s.wrong, L.s(R.string.sign_title), 1, 3, a, hint = L.s(R.string.can_demo))
+fun CanScreen(s: Stage.Can, a: Actions) = CanEntry(s, s.wrong, L.s(if (s.pdf) R.string.pdf_title else R.string.sign_title), 1, 3, a, hint = L.s(R.string.can_demo))
 
 /** The card number, when signing (S5) and when changing a PIN (P1's step 2). [key]: a new screen clears the boxes. */
 @Composable
@@ -255,7 +285,7 @@ internal fun CanEntry(key: Any, wrong: Boolean, navTitle: String, step: Int, ste
 @Composable
 fun PinScreen(s: Stage.Pin, a: Actions) = ScreenColumn {
     var pin by remember(s) { mutableStateOf("") }
-    NavBar(L.s(R.string.sign_title), onBack = a.back) { if (s.demo) DemoChip() else StepOf(2) }
+    NavBar(L.s(if (s.pdf) R.string.pdf_title else R.string.sign_title), onBack = a.back) { if (s.demo) DemoChip() else StepOf(2) }
     Text(L.s(R.string.pin_title), style = Type.Title.copy(fontSize = 18.sp), modifier = Modifier.padding(top = 6.dp))
     Spacer(Modifier.height(4.dp))
     Text(L.s(R.string.pin_body), style = Type.Small)
@@ -290,13 +320,21 @@ fun PinScreen(s: Stage.Pin, a: Actions) = ScreenColumn {
 
 @Composable
 fun TapScreen(s: Stage.Tap, a: Actions) = ScreenColumn {
-    NavBar(L.s(R.string.sign_title), onBack = if (s.busy) null else a.back) { if (s.demo) DemoChip() else StepOf(3) }
+    NavBar(L.s(if (s.pdf != null) R.string.pdf_title else R.string.sign_title), onBack = if (s.busy) null else a.back) { if (s.demo) DemoChip() else StepOf(3) }
     if (s.demo) PhoneAndKey(Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp))
     else PhoneAndCard(Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp))
     Text(L.s(if (s.demo) R.string.tap_demo_title else R.string.tap_title), style = Type.Title.copy(fontSize = 18.sp, textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     Text(L.s(if (s.demo) R.string.tap_demo_body else if (s.total > 1) R.string.tap_body_n else R.string.tap_body_one), style = Type.Body.copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp))
     val found = s.step != null || s.certificateSent
     StepLine(L.s(if (s.demo) R.string.tap_demo_ready else R.string.tap_found), done = found, now = !found)
+    if (s.pdf != null) {
+        // F5: one signature, made and checked on this phone.
+        val pinOk = s.step == SignStep.PIN_OK || s.step == SignStep.SIGNED
+        StepLine(L.s(R.string.tap_pin_ok), done = pinOk, now = found && !pinOk)
+        StepLine(L.s(R.string.tap_signing, s.pdf), done = s.step == SignStep.SIGNED, now = pinOk && s.step != SignStep.SIGNED)
+        Spacer(Modifier.weight(1f))
+        return@ScreenColumn
+    }
     StepLine(L.s(R.string.tap_certificate), done = s.certificateSent, now = found && !s.certificateSent)
     for (i in 0 until s.total) {
         val done = i < s.current || (i == s.current && s.step == SignStep.SIGNED)
@@ -407,9 +445,11 @@ fun ProblemScreen(s: Stage.Problem, a: Actions) {
         Kind.NO_KEY -> L.s(R.string.no_key_title) to L.s(R.string.no_key_body)
         Kind.OTHER_CARD -> L.s(R.string.other_card_title) to L.s(R.string.other_card_body)
         Kind.LOCKED -> L.s(R.string.locked_title) to L.s(R.string.locked_body)
-        Kind.OTHER -> L.s(R.string.other_title) to L.s(R.string.other_body)
+        Kind.BAD_SIGNATURE -> L.s(R.string.pdf_bad_signature_title) to L.s(R.string.pdf_bad_signature_body)
+        Kind.NOT_SAVED -> L.s(R.string.pdf_not_saved_title) to L.s(R.string.pdf_not_saved_body)
+        Kind.OTHER -> L.s(R.string.other_title) to L.s(if (s.pdf) R.string.pdf_other_body else R.string.other_body)
     }
-    Message(icon, tint, title, body, a) {
+    Message(icon, tint, title, body, a, navTitle = L.s(if (s.pdf) R.string.pdf_title else R.string.sign_title)) {
         when (s.kind) {
             Kind.MOVED, Kind.OTHER_CARD -> {
                 PBtn(L.s(R.string.common_try_again), a.tapAgain, Modifier.fillMaxWidth())

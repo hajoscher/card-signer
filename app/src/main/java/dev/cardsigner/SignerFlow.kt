@@ -1,7 +1,12 @@
 package dev.cardsigner
 
+import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
 import android.nfc.Tag
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -23,7 +28,20 @@ import dev.cardsigner.link.Ended
 import dev.cardsigner.link.FromComputer
 import dev.cardsigner.link.LinkError
 import dev.cardsigner.link.QrCode
+import dev.cardsigner.i18n.L
+import dev.cardsigner.pdf.Inspection
+import dev.cardsigner.pdf.PdfCheck
+import dev.cardsigner.pdf.PdfDocument
+import dev.cardsigner.pdf.PdfPages
+import dev.cardsigner.pdf.PdfProblem
+import dev.cardsigner.pdf.PdfSigner
+import dev.cardsigner.pdf.Place
+import dev.cardsigner.pdf.Placement
+import dev.cardsigner.pdf.SignatureBox
 import java.security.cert.X509Certificate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Calendar
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -36,15 +54,25 @@ sealed interface Stage {
     data object BluetoothDenied : Stage
     data class NotFound(val computer: String) : Stage
     data class Request(val computer: String, val r: FromComputer.Request) : Stage
-    data class Can(val wrong: Boolean = false) : Stage
+    /** [pdf]: for a PDF on this phone (F5), else for a computer. */
+    data class Can(val wrong: Boolean = false, val pdf: Boolean = false) : Stage
     /** [index]: the signature this PIN is for; [once]: one PIN for all that are left. */
-    data class Pin(val index: Int, val total: Int, val once: Boolean, val triesLeft: Int? = null, val unsure: Boolean = false, val alreadySigned: Int = 0, val demo: Boolean = false) : Stage
-    /** [demo]: the demo key signs, no card (DM3). */
-    data class Tap(val step: SignStep? = null, val current: Int, val total: Int, val certificateSent: Boolean, val busy: Boolean = false, val demo: Boolean = false) : Stage
+    data class Pin(val index: Int, val total: Int, val once: Boolean, val triesLeft: Int? = null, val unsure: Boolean = false, val alreadySigned: Int = 0, val demo: Boolean = false, val pdf: Boolean = false) : Stage
+    /** [demo]: the demo key signs, no card (DM3). [pdf]: the name of the PDF signed on this phone. */
+    data class Tap(val step: SignStep? = null, val current: Int, val total: Int, val certificateSent: Boolean, val busy: Boolean = false, val demo: Boolean = false, val pdf: String? = null) : Stage
     data class Done(val computer: String, val title: String, val count: Int, val qualified: Boolean, val issuer: String, val demo: Boolean = false) : Stage
-    data class Problem(val kind: Kind, val signed: Int = 0, val total: Int = 0, val code: String? = null) : Stage {
-        enum class Kind { LOST, WRONG_COMPUTER, STOPPED, MOVED, NO_KEY, OTHER_CARD, LOCKED, OTHER }
+    data class Problem(val kind: Kind, val signed: Int = 0, val total: Int = 0, val code: String? = null, val pdf: Boolean = false) : Stage {
+        enum class Kind { LOST, WRONG_COMPUTER, STOPPED, MOVED, NO_KEY, OTHER_CARD, LOCKED, BAD_SIGNATURE, NOT_SAVED, OTHER }
     }
+
+    // Signing a PDF on this phone (mocks F1–F7)
+    data object Opening : Stage
+    /** F3: [page] is shown, [seen] the pages looked at; [placement] null: no visible stamp. */
+    data class Document(val page: Int, val seen: Set<Int>, val placement: Placement?) : Stage
+    /** F4: [reason] null when it isn't a PDF this phone can read. */
+    data class Refused(val name: String, val reason: PdfProblem.Reason?) : Stage
+    /** F6, F7. */
+    data class Signed(val name: String, val pages: Int, val qualified: Boolean, val signer: String, val issuer: String, val time: Long, val demo: Boolean) : Stage
     data object Settings : Stage
     data object PinSetting : Stage
 
@@ -98,6 +126,21 @@ class SignerFlow(private val app: Context) {
     private val busy = AtomicBoolean(false)
     /** This phone ended the session on purpose and already chose the screen. */
     @Volatile private var endedHere = false
+
+    /** The PDF being signed on this phone (F2–F6); null when signing for a computer. */
+    var document: PdfDocument? = null
+        private set
+    /** The document screen as the person left it for the card number: where the stamp goes. */
+    private var documentView: Stage.Document? = null
+    private val pdfSigner by lazy { PdfSigner(app) }
+    /** The signed copy in Downloads (F6), for Open and Share. */
+    var signedUri: Uri? = null
+        private set
+    private var opening = 0
+    private val isPdf get() = document != null
+
+    /** How many signatures this request makes: one for a PDF on this phone. */
+    private fun total(): Int = if (isPdf) 1 else request?.signatures ?: 0
 
     // ── S1, S2 ──
 
@@ -188,24 +231,26 @@ class SignerFlow(private val app: Context) {
     fun canEntered(number: String) {
         if (stage is Stage.ChangeCan) return changeCan(number)
         can = number
-        once = settings.pinOnce
-        val total = request?.signatures ?: return
-        stage = if (pinsComplete()) Stage.Tap(current = signed, total = total, certificateSent = certificateSent, demo = demo)
-        else Stage.Pin(signed + pins.size, total, once && total - signed > 1, alreadySigned = signed, demo = demo)
+        once = settings.pinOnce && !isPdf
+        val total = total().takeIf { it > 0 } ?: return
+        stage = if (pinsComplete()) tapStage()
+        else Stage.Pin(signed + pins.size, total, once && total - signed > 1, alreadySigned = signed, demo = demo, pdf = isPdf)
     }
 
+    private fun tapStage() = Stage.Tap(current = signed, total = total(), certificateSent = certificateSent, demo = demo, pdf = document?.name)
+
     private fun pinsNeeded(): Int {
-        val total = request?.signatures ?: 0
+        val total = total()
         return if (once) minOf(1, total - signed) else total - signed
     }
 
     private fun pinsComplete() = pins.isNotEmpty() && pins.size == pinsNeeded()
 
     fun pinEntered(pin: CharArray) {
-        val total = request?.signatures ?: return
+        val total = total().takeIf { it > 0 } ?: return pin.fill('0')
         pins += pin
-        stage = if (pinsComplete()) Stage.Tap(current = signed, total = total, certificateSent = certificateSent, demo = demo)
-        else Stage.Pin(signed + pins.size, total, false, alreadySigned = signed, demo = demo)
+        stage = if (pinsComplete()) tapStage()
+        else Stage.Pin(signed + pins.size, total, false, alreadySigned = signed, demo = demo, pdf = isPdf)
     }
 
     // ── S6: the card ──
@@ -224,6 +269,7 @@ class SignerFlow(private val app: Context) {
     }
 
     private fun run(tag: Tag?) {
+        if (isPdf) return runPdf(tag)
         val s = stage as? Stage.Tap ?: return
         if (s.busy || !busy.compareAndSet(false, true)) return
         val c = conversation ?: return busy.set(false)
@@ -265,33 +311,251 @@ class SignerFlow(private val app: Context) {
         }
     }
 
-    private fun failed(e: Throwable, c: Conversation, total: Int) {
+    /** [c]: the computer's conversation; null for a PDF on this phone. */
+    private fun failed(e: Throwable, c: Conversation?, total: Int) {
+        val pdf = c == null
         fun problem(kind: Stage.Problem.Kind, code: String) {
             endedHere = true
-            c.fail(code)
+            c?.fail(code)
             clearSecrets()
-            stage = Stage.Problem(kind, signed, total)
+            stage = Stage.Problem(kind, signed, total, pdf = pdf)
         }
         val left = total - signed
         when (e) {
             // Nothing more went to the card than the person typed; they type again.
-            is PinError.Wrong -> { clearPins(); stage = Stage.Pin(signed, total, once && left > 1, triesLeft = e.triesLeft, alreadySigned = signed, demo = demo) }
-            is PinError.Unsure -> { clearPins(); stage = Stage.Pin(signed, total, once && left > 1, unsure = true, alreadySigned = signed, demo = demo) }
+            is PinError.Wrong -> { clearPins(); stage = Stage.Pin(signed, total, once && left > 1, triesLeft = e.triesLeft, alreadySigned = signed, demo = demo, pdf = pdf) }
+            is PinError.Unsure -> { clearPins(); stage = Stage.Pin(signed, total, once && left > 1, unsure = true, alreadySigned = signed, demo = demo, pdf = pdf) }
             is PinError.Locked -> problem(Stage.Problem.Kind.LOCKED, "pin_locked")
-            is CardReadError.WrongCan -> { can = null; stage = Stage.Can(wrong = true) }
+            is CardReadError.WrongCan -> { can = null; stage = Stage.Can(wrong = true, pdf = pdf) }
             // The PINs stay for "Try again": as in Pluma, the person taps again.
-            is CardReadError.CardMoved -> stage = Stage.Problem(Stage.Problem.Kind.MOVED, signed, total)
-            is OtherCard -> stage = Stage.Problem(Stage.Problem.Kind.OTHER_CARD, signed, total)
+            is CardReadError.CardMoved -> stage = Stage.Problem(Stage.Problem.Kind.MOVED, signed, total, pdf = pdf)
+            is OtherCard -> stage = Stage.Problem(Stage.Problem.Kind.OTHER_CARD, signed, total, pdf = pdf)
             is NoSigningKey, is CardReadError.NotSupported -> problem(Stage.Problem.Kind.NO_KEY, "no_signing_key")
             is LinkError -> if (stage !is Stage.Problem) problem(Stage.Problem.Kind.LOST, e.code)
+            // Checked when the PDF was opened; PDFBox refusing only now still gets F4.
+            is PdfProblem.Refused -> { val name = document?.name.orEmpty(); clearSecrets(); closeDocument(); stage = Stage.Refused(name, e.reason) }
+            is PdfProblem.NotAPdf -> { val name = document?.name.orEmpty(); clearSecrets(); closeDocument(); stage = Stage.Refused(name, null) }
+            is PdfProblem.BadSignature -> problem(Stage.Problem.Kind.BAD_SIGNATURE, "card_error")
+            is NotSaved -> problem(Stage.Problem.Kind.NOT_SAVED, "card_error")
             else -> problem(Stage.Problem.Kind.OTHER, "card_error")
         }
     }
 
     /** "Try again" after the card moved or was another card: the same PINs, a new tap. */
     fun tapAgain() {
-        val total = request?.signatures ?: return
-        stage = Stage.Tap(current = signed, total = total, certificateSent = certificateSent, demo = demo)
+        if (total() == 0) return
+        stage = tapStage()
+    }
+
+    // ── Signing a PDF on this phone (mocks F2–F7) ──
+
+    /** "Sign a PDF" or a PDF from another app (F2): read once, checked, then shown (F3) or refused (F4). */
+    fun openPdf(uri: Uri) {
+        close()
+        val mine = ++opening
+        stage = Stage.Opening
+        thread(name = "pdf") {
+            val loaded = load(uri)
+            main.post {
+                val d = loaded.result as? PdfDocument
+                if (mine != opening || stage != Stage.Opening) { d?.pages?.close(); return@post }
+                when (val r = loaded.result) {
+                    is PdfDocument -> {
+                        document = r
+                        stage = Stage.Document(0, setOf(0), Placement.suggested(r.inspection.sizes, r.inspection.fields))
+                    }
+                    is PdfProblem.Refused -> stage = Stage.Refused(loaded.name, r.reason)
+                    else -> stage = Stage.Refused(loaded.name, null)
+                }
+            }
+        }
+    }
+
+    private class Loaded(val name: String, val result: Any)
+
+    /** Off the main thread. Android's renderer and PDFBox must agree on the pages, or it isn't signed. */
+    private fun load(uri: Uri): Loaded {
+        val resolver = app.contentResolver
+        var name = "document.pdf"
+        var size = -1L
+        runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    c.getString(0)?.let { name = it }
+                    if (!c.isNull(1)) size = c.getLong(1)
+                }
+            }
+        }
+        name = PdfCheck.clean(name).ifBlank { "document.pdf" }
+        return try {
+            pdfSigner // PDFBox's resources, once
+            if (size > MAX_PDF_BYTES) throw PdfProblem.Refused(PdfProblem.Reason.TOO_BIG)
+            val bytes = resolver.openInputStream(uri)?.use { readAtMost(it, MAX_PDF_BYTES + 1) } ?: throw PdfProblem.NotAPdf()
+            if (bytes.size > MAX_PDF_BYTES) throw PdfProblem.Refused(PdfProblem.Reason.TOO_BIG)
+            val inspection: Inspection = PdfCheck.inspect(bytes)
+            val pages = PdfPages.open(app.cacheDir, bytes) ?: throw PdfProblem.NotAPdf()
+            if (pages.count != inspection.pages) { pages.close(); throw PdfProblem.NotAPdf() }
+            Loaded(name, PdfDocument(name, bytes, inspection, pages))
+        } catch (e: Throwable) {
+            if (BuildConfig.DEBUG) android.util.Log.d("SignerFlow", "PDF not opened: ${e.javaClass.simpleName}: ${e.message}")
+            Loaded(name, e)
+        }
+    }
+
+    private fun readAtMost(input: java.io.InputStream, max: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        while (out.size() < max) {
+            val n = input.read(buf, 0, minOf(buf.size, max - out.size()))
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
+
+    /** F3: another page; it counts as seen. */
+    fun showPage(page: Int) {
+        val s = stage as? Stage.Document ?: return
+        if (page in 0 until (document?.inspection?.pages ?: 0)) stage = s.copy(page = page, seen = s.seen + page)
+    }
+
+    /** The stamp moved or resized. */
+    fun movePlace(place: Place) {
+        val s = stage as? Stage.Document ?: return
+        if (s.placement?.field == null) stage = s.copy(placement = Placement(place))
+    }
+
+    /** A tap on the page: the stamp goes there, centred on ([fx], [fy]), out of a form's field if it was in one. */
+    fun placeAt(page: Int, fx: Float, fy: Float) {
+        val s = stage as? Stage.Document ?: return
+        val size = document?.inspection?.sizes?.getOrNull(page) ?: return
+        val box = Placement.bottomRight(page, size)
+        val w = s.placement?.main?.takeIf { it.page == page && s.placement.field == null }?.w ?: box.w
+        val h = s.placement?.main?.takeIf { it.page == page && s.placement.field == null }?.h ?: box.h
+        stage = s.copy(placement = Placement(Place(page, (fx - w / 2).coerceIn(0f, 1f - w), (fy - h / 2).coerceIn(0f, 1f - h), w, h)))
+    }
+
+    /** The bin: no visible stamp. */
+    fun removePlace() {
+        val s = stage as? Stage.Document ?: return
+        stage = s.copy(placement = null)
+    }
+
+    /** "Sign with my card": first to the next page not seen yet (F3b), then the card number. */
+    fun signPdf() {
+        val s = stage as? Stage.Document ?: return
+        val pages = document?.inspection?.pages ?: return
+        val unseen = (s.page + 1 until pages).firstOrNull { it !in s.seen } ?: (0 until pages).firstOrNull { it !in s.seen }
+        if (unseen != null) return showPage(unseen)
+        documentView = s
+        signed = 0; certificateSent = false; certificate = null
+        stage = Stage.Can(pdf = true)
+    }
+
+    private fun runPdf(tag: Tag?) {
+        val s = stage as? Stage.Tap ?: return
+        if (s.busy || !busy.compareAndSet(false, true)) return
+        val d = document ?: return busy.set(false)
+        val placement = documentView?.placement
+        val number = can ?: return busy.set(false)
+        val secrets = pins.take(1).map { it.copyOf() }
+        if (secrets.isEmpty()) return busy.set(false)
+        val isDemo = demo
+        stage = s.copy(busy = true)
+        thread(name = "card") {
+            var prepared: PdfSigner.Prepared? = null
+            try {
+                val time = Calendar.getInstance()
+                val onStep: (SignStep, Int) -> Unit = { step, _ ->
+                    main.post { (stage as? Stage.Tap)?.let { stage = it.copy(step = step) } }
+                }
+                // Called once the card took the PIN: the PDF gets its signature place and its hash.
+                val hashFor: (Int, X509Certificate) -> ByteArray = { _, cert ->
+                    prepared?.close()
+                    pdfSigner.prepare(d.bytes, cert, time, placement?.let { box(cert, time, isDemo) }, placement).also { prepared = it }.hash
+                }
+                val (cert, signature) = if (tag == null) {
+                    val key = DemoSigner(app)
+                    val cert = java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(key.certificate.inputStream()) as X509Certificate
+                    onStep(SignStep.FOUND, 0); onStep(SignStep.PIN_OK, 0)
+                    val sig = key.sign(hashFor(0, cert))
+                    cert to sig
+                } else {
+                    val result = CardSigner().signEach(tag, number, secrets, onStep, hashFor, { _, _ -> })
+                    result.certificate to result.signatures.single()
+                }
+                onStep(SignStep.SIGNED, 0)
+                val pdf = (prepared ?: error("Not prepared")).finish(signature)
+                val (uri, savedName) = save(d.name, pdf, isDemo)
+                val result = Stage.Signed(
+                    name = savedName, pages = d.inspection.pages,
+                    qualified = !isDemo && CertificateInfo.isQualifiedSignature(cert),
+                    signer = PdfSigner.holderName(cert), issuer = CertificateInfo.commonName(cert.issuerX500Principal),
+                    time = time.timeInMillis, demo = isDemo,
+                )
+                settings.addRecent(Recent(savedName, 1, "", time.timeInMillis, isDemo, onPhone = true))
+                main.post {
+                    clearSecrets(); closeDocument()
+                    signedUri = uri
+                    stage = result
+                }
+            } catch (e: Throwable) {
+                prepared?.close()
+                if (BuildConfig.DEBUG) android.util.Log.d("SignerFlow", "PDF signing stopped: ${e.javaClass.simpleName}")
+                main.post { failed(e, null, 1) }
+            } finally {
+                secrets.forEach { it.fill('0') }
+                busy.set(false)
+            }
+        }
+    }
+
+    /** The visible stamp: who, when, and what kind of signature. */
+    private fun box(cert: X509Certificate, time: Calendar, demo: Boolean): SignatureBox {
+        val zoned = time.toInstant().atZone(ZoneId.systemDefault())
+        val kind = L.s(when { demo -> R.string.box_demo; CertificateInfo.isQualifiedSignature(cert) -> R.string.box_qualified; else -> R.string.box_advanced })
+        return SignatureBox(listOf(
+            PdfSigner.holderName(cert),
+            kind,
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(zoned),
+        ))
+    }
+
+    private class NotSaved(cause: Throwable) : Exception(cause)
+
+    /** "Lease agreement (signed).pdf" in Downloads; the name Android gave it (it adds " (1)" when taken). */
+    private fun save(original: String, pdf: ByteArray, demo: Boolean): Pair<Uri, String> {
+        val base = (if (original.endsWith(".pdf", ignoreCase = true)) original.dropLast(4) else original)
+            .replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(80).ifBlank { "document" }
+        val name = L.s(if (demo) R.string.saved_name_demo else R.string.saved_name, base)
+        val resolver = app.contentResolver
+        var inserted: Uri? = null
+        val uri = try {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)?.also { inserted = it } ?: error("No place in Downloads")
+            resolver.openOutputStream(uri)?.use { it.write(pdf) } ?: error("Not writable")
+            resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+            uri
+        } catch (e: Exception) {
+            // No half-written "(signed)" file left in Downloads.
+            inserted?.let { runCatching { resolver.delete(it, null, null) } }
+            throw NotSaved(e)
+        }
+        val saved = runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull() ?: name
+        return uri to saved
+    }
+
+    private fun closeDocument() {
+        document?.pages?.close()
+        document = null
+        documentView = null
     }
 
     // ── Changing a PIN (P1–P7) ──
@@ -425,10 +689,11 @@ class SignerFlow(private val app: Context) {
             is Stage.ChangeDone, is Stage.ChangeProblem -> endChange()
             is Stage.Connecting -> { endSession(); stage = Stage.Home }
             is Stage.Request -> decline()
-            is Stage.Can -> stage = Stage.Request(computer, request ?: return close())
-            is Stage.Pin -> if (pins.isEmpty()) stage = Stage.Can() else { pins.removeAt(pins.lastIndex).fill('0'); stage = s.copy(index = s.index - 1, triesLeft = null, unsure = false) }
-            is Stage.Tap -> if (!s.busy) { pins.removeLastOrNull()?.fill('0'); stage = Stage.Pin(signed + pins.size, s.total, once && s.total - signed > 1, alreadySigned = signed, demo = demo) }
+            is Stage.Can -> if (s.pdf) { can = null; stage = documentView ?: return close() } else stage = Stage.Request(computer, request ?: return close())
+            is Stage.Pin -> if (pins.isEmpty()) stage = Stage.Can(pdf = s.pdf) else { pins.removeAt(pins.lastIndex).fill('0'); stage = s.copy(index = s.index - 1, triesLeft = null, unsure = false) }
+            is Stage.Tap -> if (!s.busy) { pins.removeLastOrNull()?.fill('0'); stage = Stage.Pin(signed + pins.size, s.total, once && s.total - signed > 1, alreadySigned = signed, demo = demo, pdf = s.pdf != null) }
             is Stage.Problem -> close()
+            Stage.Opening, is Stage.Document, is Stage.Refused, is Stage.Signed -> close()
             is Stage.Done, Stage.Home -> stage = Stage.Home
         }
     }
@@ -437,6 +702,9 @@ class SignerFlow(private val app: Context) {
     fun close() {
         endSession()
         clearSecrets() // also a PIN change's, which has no session
+        closeDocument()
+        opening++ // a PDF still loading is dropped
+        signedUri = null
         stage = Stage.Home
     }
 
@@ -461,5 +729,7 @@ class SignerFlow(private val app: Context) {
 
     companion object {
         const val CONNECT_TIMEOUT_MS = 30_000L
+        /** The largest PDF read (as Pluma). */
+        const val MAX_PDF_BYTES = 40 * 1024 * 1024
     }
 }

@@ -11,7 +11,9 @@ bouncycastle = "1.86"
 camerax = "1.7.0"
 zxing = "3.5.4"
 guava = "33.7.2-android" # floor for CameraX's Guava 33.3.1 (GHSA-xxph-c9ww-hj94)
+pdfboxAndroid = "2.0.27.0" # Apache-2.0; PDF signing on the phone, as Pluma
 junit = "4.13.2"
+robolectric = "4.18.1" # unit tests only: PDFBox reads its fonts through Android's AssetManager
 orgJson = "20250517" # unit tests only: Android's own org.json is a stub on the JVM
 
 [libraries]
@@ -24,11 +26,14 @@ jmrtd = { group = "org.jmrtd", name = "jmrtd", version.ref = "jmrtd" }
 scuba-android = { group = "net.sf.scuba", name = "scuba-sc-android", version.ref = "scuba" }
 bouncycastle-prov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
 bouncycastle-util = { group = "org.bouncycastle", name = "bcutil-jdk18on", version.ref = "bouncycastle" } # JMRTD asks for 1.80
+bouncycastle-pkix = { group = "org.bouncycastle", name = "bcpkix-jdk18on", version.ref = "bouncycastle" } # the CMS of a PDF signature
+pdfbox-android = { group = "com.tom-roush", name = "pdfbox-android", version.ref = "pdfboxAndroid" }
 camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 
 [plugins]

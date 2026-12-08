@@ -127,6 +127,82 @@
     <string name="other_title">Signing stopped</string>
     <string name="other_body">Something went wrong between the card, this phone and the computer. Start again on the computer.</string>
 
+    <!-- Signing a PDF on this phone (mocks F1–F7) -->
+    <string name="home_pdf_body">Open a PDF here, or share one to {app} from your email or files. You see every page before you sign.</string>
+    <string name="home_sign_pdf">Sign a PDF</string>
+    <string name="home_recent_phone">Signed on this phone · in Downloads</string>
+    <string name="home_recent_phone_demo">Demo, signed on this phone · in Downloads</string>
+    <string name="pdf_title">Sign a PDF</string>
+    <string name="pdf_opening">Opening the PDF…</string>
+    <plurals name="pdf_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <string name="pdf_page_of">Page %1$d of %2$d</string>
+    <string name="pdf_previous">Previous page</string>
+    <string name="pdf_next">Next page</string>
+    <string name="pdf_all_seen">You have seen all %1$d pages</string>
+    <string name="pdf_one_seen">You have seen the page</string>
+    <string name="pdf_not_seen_one">Page %1$s not seen yet</string>
+    <string name="pdf_not_seen_many">Pages %1$s not seen yet</string>
+    <string name="pdf_and">%1$s and %2$s</string>
+    <string name="pdf_signed_by">Already signed by %1$s. That signature stays valid; yours is added.</string>
+    <string name="pdf_no_stamp">No visible stamp</string>
+    <string name="pdf_no_stamp_note">No visible stamp: the signature is in the file only. Tap a page to put one.</string>
+    <string name="pdf_stamp_your_name">Your name</string>
+    <string name="pdf_stamp_field">Signature field “%1$s”</string>
+    <string name="pdf_stamp_kind">signed digitally</string>
+    <string name="pdf_remove_stamp">Remove the stamp</string>
+    <string name="pdf_page_failed">This page can\'t be shown.</string>
+    <string name="tap_signing">Signing %1$s…</string>
+    <string name="tap_pin_ok">PIN accepted</string>
+
+    <!-- The stamp in the PDF -->
+    <string name="box_qualified">signed digitally, qualified</string>
+    <string name="box_advanced">signed digitally, advanced</string>
+    <string name="box_demo">demo signature, not valid</string>
+    <string name="saved_name">%1$s (signed).pdf</string>
+    <string name="saved_name_demo">%1$s (demo signed).pdf</string>
+
+    <!-- F4 -->
+    <string name="refused_title">This PDF can\'t be signed safely</string>
+    <string name="refused_script">%1$s contains a script that can change what it shows. Another program could show something different from what you see here.</string>
+    <string name="refused_actions">%1$s contains actions that can open other things or change its fields. Another program could show something different from what you see here.</string>
+    <string name="refused_hidden">%1$s has parts that can be shown or hidden, or that don\'t show on screen. Another program could show something different from what you see here.</string>
+    <string name="refused_xfa">%1$s is a form that draws itself (XFA). Other programs could show something different from what you see here.</string>
+    <string name="refused_attachments">%1$s has files attached to it. You would sign them without seeing them.</string>
+    <string name="refused_changed">%1$s was changed after it was signed, and those changes are not signed. Another program could show something different from what you see here.</string>
+    <string name="refused_protected">%1$s is protected by a password or restrictions.</string>
+    <string name="refused_no_changes">%1$s was certified so that nothing may be added, not even a signature.</string>
+    <string name="refused_too_big">%1$s is larger than 40 MB.</string>
+    <string name="refused_unreadable_title">This PDF can\'t be opened</string>
+    <string name="refused_unreadable">%1$s isn\'t a PDF this phone can read completely.</string>
+    <string name="refused_hint">Ask the sender for a plain PDF, or print it to PDF and sign that copy.</string>
+
+    <!-- F6, F7 -->
+    <string name="signed_saved_title">Signed and saved.</string>
+    <string name="signed_saved_body">The original is unchanged.</string>
+    <string name="signed_demo_body">Signed with the demo key, not a card: no one accepts it.</string>
+    <string name="signed_in_downloads">%1$s · in Downloads</string>
+    <string name="signed_signature">Signature</string>
+    <string name="signed_qes">Qualified (QES)</string>
+    <string name="signed_advanced">Advanced</string>
+    <string name="signed_demo">Demo, not valid</string>
+    <string name="signed_by">Signed by</string>
+    <string name="signed_time">Time</string>
+    <string name="signed_time_value">%1$s, this phone\'s clock</string>
+    <string name="signed_no_timestamp">No trusted timestamp: {app} has no internet access. The signature is valid; it just can\'t prove its time by itself.</string>
+    <string name="signed_open">Open</string>
+    <string name="signed_share">Share</string>
+    <string name="signed_no_viewer">No app on this phone opens PDFs. The file is in Downloads.</string>
+
+    <!-- Problems while signing a PDF -->
+    <string name="pdf_bad_signature_title">The signature didn\'t check out</string>
+    <string name="pdf_bad_signature_body">The card\'s signature doesn\'t match its certificate, so nothing was saved. Open the PDF again to retry; if it happens again, the card may be faulty.</string>
+    <string name="pdf_not_saved_title">Not saved</string>
+    <string name="pdf_not_saved_body">The PDF was signed but couldn\'t be saved in Downloads. Is the phone\'s storage full?</string>
+    <string name="pdf_other_body">Something went wrong between the card and this phone. Nothing was saved.</string>
+
     <!-- S12, S13 -->
     <string name="settings_title">Settings</string>
     <string name="settings_uses">What this app can use</string>

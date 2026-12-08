@@ -36,7 +36,12 @@ import dev.cardsigner.ui.screens.ChangeTapScreen
 import dev.cardsigner.ui.screens.ConnectingScreen
 import dev.cardsigner.ui.screens.DoneScreen
 import dev.cardsigner.ui.screens.HomeScreen
+import dev.cardsigner.ui.screens.DocumentScreen
 import dev.cardsigner.ui.screens.NotFoundScreen
+import dev.cardsigner.ui.screens.OpeningScreen
+import dev.cardsigner.ui.screens.PdfActions
+import dev.cardsigner.ui.screens.RefusedScreen
+import dev.cardsigner.ui.screens.SignedScreen
 import dev.cardsigner.ui.screens.PinScreen
 import dev.cardsigner.ui.screens.PinSettingScreen
 import dev.cardsigner.ui.screens.ProblemScreen
@@ -56,6 +61,8 @@ class MainActivity : ComponentActivity() {
         if (result.values.all { it }) bluetoothReady() else flow.bluetoothDenied()
     }
     private val enableBluetooth = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { bluetoothReady() }
+    /** F1: the phone's own picker; Android hands over just this file, no storage permission. */
+    private val pickPdf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(flow::openPdf) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Dark icons on the light screens (the scanner's dark backdrop still reads).
@@ -66,6 +73,7 @@ class MainActivity : ComponentActivity() {
         pinOnce = flow.settings.pinOnce
         val a = Actions(
             scan = flow::scan,
+            pickPdf = { pickPdf.launch(arrayOf("application/pdf")) },
             settings = flow::openSettings,
             pinSetting = flow::openPinSetting,
             back = flow::back,
@@ -85,6 +93,16 @@ class MainActivity : ComponentActivity() {
             changeEntered = flow::changeEntered,
             changeAgain = flow::changeAgain,
         )
+        val p = PdfActions(
+            showPage = flow::showPage,
+            move = flow::movePlace,
+            placeAt = flow::placeAt,
+            removePlace = flow::removePlace,
+            sign = flow::signPdf,
+            open = ::openSigned,
+            share = ::shareSigned,
+        )
+        if (savedInstanceState == null && flow.document == null) dev.cardsigner.pdf.PdfPages.clearLeftovers(cacheDir)
         setContent {
             AppTheme {
                 BackHandler(enabled = flow.stage != Stage.Home) { flow.back() }
@@ -116,15 +134,52 @@ class MainActivity : ComponentActivity() {
                     is Stage.ChangeTap -> { NfcReaderMode(); ChangeTapScreen(s, a) }
                     is Stage.ChangeDone -> ChangeDoneScreen(s, a)
                     is Stage.ChangeProblem -> ChangeProblemScreen(s, a)
+                    Stage.Opening -> OpeningScreen(a)
+                    is Stage.Document -> flow.document?.let { DocumentScreen(s, it, a, p) }
+                    is Stage.Refused -> RefusedScreen(s, a)
+                    is Stage.Signed -> SignedScreen(s, a, p)
                 }
             }
         }
+        if (savedInstanceState == null) opened(intent)
         debugCode(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        opened(intent)
         debugCode(intent)
+    }
+
+    /** F2: a PDF from another app's "Open with" or share menu. A card session under way is not interrupted. */
+    private fun opened(intent: Intent?) {
+        val uri = when (intent?.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            else -> null
+        } ?: return
+        intent!!.action = null // not again when the activity is recreated
+        val s = flow.stage
+        if (s is Stage.Tap && s.busy) return
+        flow.openPdf(uri)
+    }
+
+    /** F6: the signed copy in the phone's PDF viewer. */
+    private fun openSigned() {
+        val uri = flow.signedUri ?: return
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            startActivity(view)
+        } catch (e: android.content.ActivityNotFoundException) {
+            android.widget.Toast.makeText(this, L.s(R.string.signed_no_viewer), android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** F6: Android's share menu; Card Signer itself sends nothing. */
+    private fun shareSigned() {
+        val uri = flow.signedUri ?: return
+        val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(send, null))
     }
 
     /** Debug builds: `adb shell am start -n dev.cardsigner/.MainActivity --es qr 'CARDSIGN1:…'` stands in for the camera. */
