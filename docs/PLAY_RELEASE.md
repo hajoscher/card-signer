@@ -78,9 +78,9 @@ Bouncy Castle load classes by name); the download is about 15 MB.
 - Screenshots (`phoneScreenshots/`, upload in this order): Home with Recent, the request, the card
   number (with the demo hint), the PIN, "Hold your card", signing with the demo key, Done (demo).
   Taken on the S22 (8 Dec 2026) from real runs: the demo page in Chrome over Bluetooth, fictional
-  PDFs, the demo key; for "Hold your card" a made-up card number and no card near. Cropped to
-  1080 × 2096 (no status or navigation bar; Play allows at most 2:1), Samsung's edge-panel handle
-  painted over.
+  PDFs, the demo key; for "Hold your card" a made-up card number and no card near. Notifications
+  cleared; the status bar kept, the navigation bar cut off, 9 px of white either side to make
+  1098 × 2196 (Play allows at most 2:1); Samsung's edge-panel handle painted over.
 - Maltese texts (`mt-MT`) after the native-speaker review, as for Pluma.
 
 ## Still to do before the first upload
