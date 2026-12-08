@@ -11,3 +11,6 @@ keystore.properties
 *.jks
 *.keystore
 __pycache__/
+
+# Private notes for Claude
+CLAUDE.local.md
