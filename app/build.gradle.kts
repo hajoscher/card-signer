@@ -15,7 +15,7 @@ android {
     compileSdkMinor = 1
 
     defaultConfig {
-        applicationId = "dev.cardsigner"
+        applicationId = "io.github.hajoscher.cardsigner"
         // 31: the Bluetooth permissions without location (BLUETOOTH_ADVERTISE, BLUETOOTH_CONNECT)
         minSdk = 31
         targetSdk = 36
