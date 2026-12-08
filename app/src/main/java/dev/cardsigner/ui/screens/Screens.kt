@@ -54,6 +54,7 @@ import dev.cardsigner.i18n.L
 import dev.cardsigner.ui.components.Banner
 import dev.cardsigner.ui.components.BtnKind
 import dev.cardsigner.ui.components.CenteredMessage
+import dev.cardsigner.ui.components.Chip
 import dev.cardsigner.ui.components.CodeBoxes
 import dev.cardsigner.ui.components.Hint
 import dev.cardsigner.ui.components.IconBtn
@@ -97,6 +98,10 @@ class Actions(
 @Composable
 internal fun StepOf(n: Int, total: Int = 3) = Text(L.s(R.string.sign_step_of, n, total), style = Type.Small.copy(color = Pc.Ink3), modifier = Modifier.padding(end = 8.dp))
 
+/** In the bar from the PIN to the end of a demo (DM2–DM4), in place of the step. */
+@Composable
+internal fun DemoChip() = Box(Modifier.padding(end = 8.dp)) { Chip(L.s(R.string.demo), Tone.Warn) }
+
 internal fun bold(head: String, rest: String) = buildAnnotatedString {
     pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold)); append(head); pop()
     if (rest.isNotEmpty()) { append(" "); append(rest) }
@@ -123,7 +128,7 @@ fun HomeScreen(recent: List<Recent>, a: Actions) = ScreenColumn {
                     }
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                         Text(r.title, style = Type.BodyStrong.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(L.p(R.plurals.home_recent_line, r.signatures, r.computer), style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(L.p(if (r.demo) R.plurals.home_recent_line_demo else R.plurals.home_recent_line, r.signatures, r.computer), style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(DateFormat.getDateInstance(DateFormat.SHORT).format(Date(r.time)), style = Type.Tiny)
                 }
@@ -223,11 +228,11 @@ private fun PagePicture() = Canvas(Modifier.size(44.dp, 58.dp)) {
 // ── CAN, PIN (S5, S5b) ──
 
 @Composable
-fun CanScreen(s: Stage.Can, a: Actions) = CanEntry(s, s.wrong, L.s(R.string.sign_title), 1, 3, a)
+fun CanScreen(s: Stage.Can, a: Actions) = CanEntry(s, s.wrong, L.s(R.string.sign_title), 1, 3, a, hint = L.s(R.string.can_demo))
 
 /** The card number, when signing (S5) and when changing a PIN (P1's step 2). [key]: a new screen clears the boxes. */
 @Composable
-internal fun CanEntry(key: Any, wrong: Boolean, navTitle: String, step: Int, steps: Int, a: Actions) = ScreenColumn {
+internal fun CanEntry(key: Any, wrong: Boolean, navTitle: String, step: Int, steps: Int, a: Actions, hint: String = "") = ScreenColumn {
     var can by remember(key) { mutableStateOf("") }
     NavBar(navTitle, onBack = a.back) { StepOf(step, steps) }
     Text(L.s(R.string.can_title), style = Type.Title.copy(fontSize = 18.sp), modifier = Modifier.padding(top = 6.dp))
@@ -235,7 +240,7 @@ internal fun CanEntry(key: Any, wrong: Boolean, navTitle: String, step: Int, ste
     Text(L.s(R.string.can_body), style = Type.Small)
     CodeBoxes(can)
     // Always the same height: an error doesn't move the keypad.
-    Hint(if (wrong) L.s(R.string.can_wrong) else "", error = true)
+    Hint(if (wrong) L.s(R.string.can_wrong) else hint, error = wrong)
     Spacer(Modifier.weight(1f))
     Keypad(
         keyHeight = 48.dp,
@@ -250,7 +255,7 @@ internal fun CanEntry(key: Any, wrong: Boolean, navTitle: String, step: Int, ste
 @Composable
 fun PinScreen(s: Stage.Pin, a: Actions) = ScreenColumn {
     var pin by remember(s) { mutableStateOf("") }
-    NavBar(L.s(R.string.sign_title), onBack = a.back) { StepOf(2) }
+    NavBar(L.s(R.string.sign_title), onBack = a.back) { if (s.demo) DemoChip() else StepOf(2) }
     Text(L.s(R.string.pin_title), style = Type.Title.copy(fontSize = 18.sp), modifier = Modifier.padding(top = 6.dp))
     Spacer(Modifier.height(4.dp))
     Text(L.s(R.string.pin_body), style = Type.Small)
@@ -268,7 +273,7 @@ fun PinScreen(s: Stage.Pin, a: Actions) = ScreenColumn {
             bold(L.s(R.string.pin_wrong_title), if (s.triesLeft == 1) L.s(R.string.pin_try_left) else L.s(R.string.pin_tries_left, s.triesLeft)),
         )
         s.alreadySigned > 0 && s.index == s.alreadySigned -> Hint(L.s(R.string.pin_resume, s.alreadySigned))
-        else -> Hint(L.s(R.string.pin_hint))
+        else -> Hint(L.s(if (s.demo) R.string.pin_demo else R.string.pin_hint))
     }
     Spacer(Modifier.weight(1f))
     fun done() { if (pin.length >= 6) { a.pin(pin.toCharArray()); pin = "" } }
@@ -285,12 +290,13 @@ fun PinScreen(s: Stage.Pin, a: Actions) = ScreenColumn {
 
 @Composable
 fun TapScreen(s: Stage.Tap, a: Actions) = ScreenColumn {
-    NavBar(L.s(R.string.sign_title), onBack = if (s.busy) null else a.back) { StepOf(3) }
-    PhoneAndCard(Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp))
-    Text(L.s(R.string.tap_title), style = Type.Title.copy(fontSize = 18.sp, textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-    Text(L.s(if (s.total > 1) R.string.tap_body_n else R.string.tap_body_one), style = Type.Body.copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp))
+    NavBar(L.s(R.string.sign_title), onBack = if (s.busy) null else a.back) { if (s.demo) DemoChip() else StepOf(3) }
+    if (s.demo) PhoneAndKey(Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp))
+    else PhoneAndCard(Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp))
+    Text(L.s(if (s.demo) R.string.tap_demo_title else R.string.tap_title), style = Type.Title.copy(fontSize = 18.sp, textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+    Text(L.s(if (s.demo) R.string.tap_demo_body else if (s.total > 1) R.string.tap_body_n else R.string.tap_body_one), style = Type.Body.copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp))
     val found = s.step != null || s.certificateSent
-    StepLine(L.s(R.string.tap_found), done = found, now = !found)
+    StepLine(L.s(if (s.demo) R.string.tap_demo_ready else R.string.tap_found), done = found, now = !found)
     StepLine(L.s(R.string.tap_certificate), done = s.certificateSent, now = found && !s.certificateSent)
     for (i in 0 until s.total) {
         val done = i < s.current || (i == s.current && s.step == SignStep.SIGNED)
@@ -329,15 +335,29 @@ internal fun PhoneAndCard(modifier: Modifier) = Box(modifier.size(150.dp, 150.dp
     }
 }
 
+/** DM3: the phone with the demo key where the card would be, in the demo's amber. */
+@Composable
+private fun PhoneAndKey(modifier: Modifier) = Canvas(modifier.size(150.dp, 150.dp)) {
+    val u = size.width / 220f
+    val amber = Color(0xFFE0A040)
+    val line = Stroke(7f * u, cap = StrokeCap.Round)
+    drawRoundRect(Pc.Ink, Offset(55 * u, 0f), Size(110 * u, 210 * u), CornerRadius(16 * u))
+    drawCircle(amber, 17 * u, Offset(92 * u, 102 * u), style = line)
+    drawLine(amber, Offset(109 * u, 102 * u), Offset(143 * u, 102 * u), 7f * u, StrokeCap.Round)
+    drawLine(amber, Offset(131 * u, 102 * u), Offset(131 * u, 115 * u), 7f * u, StrokeCap.Round)
+    drawLine(amber, Offset(143 * u, 102 * u), Offset(143 * u, 111 * u), 7f * u, StrokeCap.Round)
+}
+
 // ── S7 ──
 
 @Composable
 fun DoneScreen(s: Stage.Done, a: Actions) = ScreenColumn {
-    NavBar(L.s(R.string.done_title), leading = { IconBtn(PIcons.Cross, L.s(R.string.common_close), a.close) })
-    Banner(Tone.Ok, PIcons.Check, bold(L.s(R.string.common_done) + ".", L.p(R.plurals.done_banner, s.count, s.computer)), Modifier.padding(top = 6.dp, bottom = 10.dp))
+    NavBar(L.s(R.string.done_title), leading = { IconBtn(PIcons.Cross, L.s(R.string.common_close), a.close) }) { if (s.demo) DemoChip() }
+    if (s.demo) Banner(Tone.Warn, PIcons.Info, bold(L.s(R.string.done_demo_title), L.s(R.string.done_demo_body)), Modifier.padding(top = 6.dp, bottom = 10.dp))
+    else Banner(Tone.Ok, PIcons.Check, bold(L.s(R.string.common_done) + ".", L.p(R.plurals.done_banner, s.count, s.computer)), Modifier.padding(top = 6.dp, bottom = 10.dp))
     InfoRows(listOf(
         L.s(R.string.done_document) to { ValueText(s.title) },
-        L.s(R.string.done_signatures) to { ValueText(L.s(if (s.qualified) R.string.done_qualified else R.string.done_advanced, s.count)) },
+        L.s(R.string.done_signatures) to { ValueText(L.s(if (s.demo) R.string.done_demo else if (s.qualified) R.string.done_qualified else R.string.done_advanced, s.count)) },
         L.s(R.string.done_issuer) to { ValueText(s.issuer) },
     ))
     Text(L.s(R.string.done_closed), style = Type.Small, modifier = Modifier.padding(start = 2.dp, top = 10.dp))

@@ -103,8 +103,7 @@ class MainActivity : ComponentActivity() {
                     is Stage.Can -> CanScreen(s, a)
                     is Stage.Pin -> PinScreen(s, a)
                     is Stage.Tap -> {
-                        NfcReaderMode()
-                        if (BuildConfig.DEBUG) LaunchedEffect(s) { flow.testKeyStart() }
+                        if (s.demo) LaunchedEffect(s) { flow.demoStart() } else NfcReaderMode()
                         TapScreen(s, a)
                     }
                     is Stage.Done -> DoneScreen(s, a)

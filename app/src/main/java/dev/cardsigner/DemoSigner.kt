@@ -7,12 +7,13 @@ import org.bouncycastle.crypto.signers.PSSSigner
 import org.bouncycastle.crypto.util.PrivateKeyFactory
 
 /**
- * Debug builds only: a made-up test key in place of the card (debug assets; release builds
- * don't have them). Signs a 32-byte hash with RSASSA-PSS, salt 32, as the card does.
+ * Demo mode (mocks DM1–DM5): CAN 000000 signs with this key in place of a card, so anyone can try
+ * the app. The key is public (assets, tools/make-demo-key.sh) and its certificate says it is a
+ * demo: these signatures are not valid. Signs a 32-byte hash with RSASSA-PSS, salt 32, as the card does.
  */
-class TestSigner(context: Context) {
-    val certificate: ByteArray = context.assets.open("test_signer.crt").use { it.readBytes() }
-    private val key = PrivateKeyFactory.createKey(context.assets.open("test_signer.pk8").use { it.readBytes() })
+class DemoSigner(context: Context) {
+    val certificate: ByteArray = context.assets.open("demo_signer.crt").use { it.readBytes() }
+    private val key = PrivateKeyFactory.createKey(context.assets.open("demo_signer.pk8").use { it.readBytes() })
 
     fun sign(sha256: ByteArray): ByteArray {
         require(sha256.size == 32)
@@ -23,6 +24,7 @@ class TestSigner(context: Context) {
     }
 
     companion object {
-        fun available(context: Context) = BuildConfig.DEBUG && runCatching { context.assets.open("test_signer.crt").close() }.isSuccess
+        /** Not a valid CAN on any card, so it can't clash with a real one. */
+        const val CAN = "000000"
     }
 }

@@ -19,6 +19,10 @@
         <item quantity="one">%1$d signature · for %2$s</item>
         <item quantity="other">%1$d signatures · for %2$s</item>
     </plurals>
+    <plurals name="home_recent_line_demo">
+        <item quantity="one">%1$d signature, demo · for %2$s</item>
+        <item quantity="other">%1$d signatures, demo · for %2$s</item>
+    </plurals>
     <string name="home_no_internet">This app has no internet access.</string>
     <string name="home_settings">Settings</string>
 
@@ -53,12 +57,14 @@
     <!-- CAN, PIN (S5, S5b) -->
     <string name="can_title">Enter your card number</string>
     <string name="can_body">The 6 digits at the bottom right of the front of your card (CAN). {app} doesn\'t keep it.</string>
+    <string name="can_demo">No card at hand? Type 000000 to try the demo.</string>
     <string name="can_wrong">The card didn\'t accept this number. Check the 6 digits on the front.</string>
     <string name="pin_title">Enter your signature PIN</string>
     <string name="pin_body">The card\'s PIN for signing, 6 to 8 digits.</string>
     <string name="pin_for_n">For signature %1$d of %2$d.</string>
     <string name="pin_once_for_n">Once, for all %1$d signatures.</string>
     <string name="pin_hint">After 3 wrong tries the card locks it.</string>
+    <string name="pin_demo">Demo: any 6 digits.</string>
     <string name="pin_wrong_title">The card said: wrong PIN.</string>
     <string name="pin_tries_left">%1$d tries left.</string>
     <string name="pin_try_left">1 try left. Don\'t guess.</string>
@@ -73,6 +79,10 @@
     <string name="tap_found">Card found</string>
     <string name="tap_certificate">Certificate sent to the computer</string>
     <string name="tap_signature_n">Signature %1$d of %2$d</string>
+    <string name="demo">Demo</string>
+    <string name="tap_demo_title">Signing with the demo key</string>
+    <string name="tap_demo_body">No card needed. Demo signatures are not valid.</string>
+    <string name="tap_demo_ready">Demo key ready</string>
 
     <!-- S7 -->
     <string name="done_title">Signed</string>
@@ -84,6 +94,9 @@
     <string name="done_signatures">Signatures</string>
     <string name="done_qualified">%1$d, qualified</string>
     <string name="done_advanced">%1$d, advanced</string>
+    <string name="done_demo">%1$d, demo</string>
+    <string name="done_demo_title">Demo signature.</string>
+    <string name="done_demo_body">It is not valid: it was made with {app}\'s demo key, not your card.</string>
     <string name="done_issuer">Certificate from</string>
     <string name="done_closed">The Bluetooth link is closed. Nothing else was kept on this phone.</string>
 

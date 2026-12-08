@@ -38,9 +38,10 @@ sealed interface Stage {
     data class Request(val computer: String, val r: FromComputer.Request) : Stage
     data class Can(val wrong: Boolean = false) : Stage
     /** [index]: the signature this PIN is for; [once]: one PIN for all that are left. */
-    data class Pin(val index: Int, val total: Int, val once: Boolean, val triesLeft: Int? = null, val unsure: Boolean = false, val alreadySigned: Int = 0) : Stage
-    data class Tap(val step: SignStep? = null, val current: Int, val total: Int, val certificateSent: Boolean, val busy: Boolean = false) : Stage
-    data class Done(val computer: String, val title: String, val count: Int, val qualified: Boolean, val issuer: String) : Stage
+    data class Pin(val index: Int, val total: Int, val once: Boolean, val triesLeft: Int? = null, val unsure: Boolean = false, val alreadySigned: Int = 0, val demo: Boolean = false) : Stage
+    /** [demo]: the demo key signs, no card (DM3). */
+    data class Tap(val step: SignStep? = null, val current: Int, val total: Int, val certificateSent: Boolean, val busy: Boolean = false, val demo: Boolean = false) : Stage
+    data class Done(val computer: String, val title: String, val count: Int, val qualified: Boolean, val issuer: String, val demo: Boolean = false) : Stage
     data class Problem(val kind: Kind, val signed: Int = 0, val total: Int = 0, val code: String? = null) : Stage {
         enum class Kind { LOST, WRONG_COMPUTER, STOPPED, MOVED, NO_KEY, OTHER_CARD, LOCKED, OTHER }
     }
@@ -85,6 +86,8 @@ class SignerFlow(private val app: Context) {
     private var connected = false
 
     private var can: String? = null
+    /** CAN 000000: the demo key signs (DemoSigner). */
+    private val demo get() = can == DemoSigner.CAN
     private val pins = mutableListOf<CharArray>()
     private var once = false
     /** Signatures the computer has; the next one is number [signed]. */
@@ -154,8 +157,8 @@ class SignerFlow(private val app: Context) {
                 val cert = certificate
                 val r = request
                 if (cert != null && r != null) {
-                    settings.addRecent(Recent(r.title, how.signed, computer, System.currentTimeMillis()))
-                    stage = Stage.Done(computer, r.title, how.signed, CertificateInfo.isQualifiedSignature(cert), CertificateInfo.commonName(cert.issuerX500Principal))
+                    settings.addRecent(Recent(r.title, how.signed, computer, System.currentTimeMillis(), demo))
+                    stage = Stage.Done(computer, r.title, how.signed, CertificateInfo.isQualifiedSignature(cert), CertificateInfo.commonName(cert.issuerX500Principal), demo)
                 } else stage = Stage.Home
                 clearSecrets()
             }
@@ -187,8 +190,8 @@ class SignerFlow(private val app: Context) {
         can = number
         once = settings.pinOnce
         val total = request?.signatures ?: return
-        stage = if (pinsComplete()) Stage.Tap(current = signed, total = total, certificateSent = certificateSent)
-        else Stage.Pin(signed + pins.size, total, once && total - signed > 1, alreadySigned = signed)
+        stage = if (pinsComplete()) Stage.Tap(current = signed, total = total, certificateSent = certificateSent, demo = demo)
+        else Stage.Pin(signed + pins.size, total, once && total - signed > 1, alreadySigned = signed, demo = demo)
     }
 
     private fun pinsNeeded(): Int {
@@ -201,8 +204,8 @@ class SignerFlow(private val app: Context) {
     fun pinEntered(pin: CharArray) {
         val total = request?.signatures ?: return
         pins += pin
-        stage = if (pinsComplete()) Stage.Tap(current = signed, total = total, certificateSent = certificateSent)
-        else Stage.Pin(signed + pins.size, total, false, alreadySigned = signed)
+        stage = if (pinsComplete()) Stage.Tap(current = signed, total = total, certificateSent = certificateSent, demo = demo)
+        else Stage.Pin(signed + pins.size, total, false, alreadySigned = signed, demo = demo)
     }
 
     // ── S6: the card ──
@@ -215,9 +218,9 @@ class SignerFlow(private val app: Context) {
         }
     }
 
-    /** Debug builds: CAN 000000 signs with the test key, no card needed. */
-    fun testKeyStart() {
-        if (BuildConfig.DEBUG && can == TEST_CAN && stage is Stage.Tap) run(null)
+    /** Demo mode: the demo key signs as soon as the tap screen shows, no card needed. */
+    fun demoStart() {
+        if (demo && stage is Stage.Tap) run(null)
     }
 
     private fun run(tag: Tag?) {
@@ -244,9 +247,9 @@ class SignerFlow(private val app: Context) {
                 }
                 val onSignature: (Int, ByteArray) -> Unit = { i, sig -> c.sendSignature(i, sig); signed = i + 1 }
                 if (tag == null) {
-                    val test = TestSigner(app)
-                    val cert = java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(test.certificate.inputStream()) as X509Certificate
-                    for (i in first until total) { onStep(SignStep.PIN_OK, i); onSignature(i, test.sign(hashFor(i, cert))); onStep(SignStep.SIGNED, i) }
+                    val key = DemoSigner(app)
+                    val cert = java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(key.certificate.inputStream()) as X509Certificate
+                    for (i in first until total) { onStep(SignStep.PIN_OK, i); onSignature(i, key.sign(hashFor(i, cert))); onStep(SignStep.SIGNED, i) }
                     secrets.forEach { it.fill('0') }
                 } else {
                     CardSigner().signEach(tag, number, secrets, onStep, hashFor, onSignature, first, certificate.takeIf { certificateSent })
@@ -272,8 +275,8 @@ class SignerFlow(private val app: Context) {
         val left = total - signed
         when (e) {
             // Nothing more went to the card than the person typed; they type again.
-            is PinError.Wrong -> { clearPins(); stage = Stage.Pin(signed, total, once && left > 1, triesLeft = e.triesLeft, alreadySigned = signed) }
-            is PinError.Unsure -> { clearPins(); stage = Stage.Pin(signed, total, once && left > 1, unsure = true, alreadySigned = signed) }
+            is PinError.Wrong -> { clearPins(); stage = Stage.Pin(signed, total, once && left > 1, triesLeft = e.triesLeft, alreadySigned = signed, demo = demo) }
+            is PinError.Unsure -> { clearPins(); stage = Stage.Pin(signed, total, once && left > 1, unsure = true, alreadySigned = signed, demo = demo) }
             is PinError.Locked -> problem(Stage.Problem.Kind.LOCKED, "pin_locked")
             is CardReadError.WrongCan -> { can = null; stage = Stage.Can(wrong = true) }
             // The PINs stay for "Try again": as in Pluma, the person taps again.
@@ -288,7 +291,7 @@ class SignerFlow(private val app: Context) {
     /** "Try again" after the card moved or was another card: the same PINs, a new tap. */
     fun tapAgain() {
         val total = request?.signatures ?: return
-        stage = Stage.Tap(current = signed, total = total, certificateSent = certificateSent)
+        stage = Stage.Tap(current = signed, total = total, certificateSent = certificateSent, demo = demo)
     }
 
     // ── Changing a PIN (P1–P7) ──
@@ -424,7 +427,7 @@ class SignerFlow(private val app: Context) {
             is Stage.Request -> decline()
             is Stage.Can -> stage = Stage.Request(computer, request ?: return close())
             is Stage.Pin -> if (pins.isEmpty()) stage = Stage.Can() else { pins.removeAt(pins.lastIndex).fill('0'); stage = s.copy(index = s.index - 1, triesLeft = null, unsure = false) }
-            is Stage.Tap -> if (!s.busy) { pins.removeLastOrNull()?.fill('0'); stage = Stage.Pin(signed + pins.size, s.total, once && s.total - signed > 1, alreadySigned = signed) }
+            is Stage.Tap -> if (!s.busy) { pins.removeLastOrNull()?.fill('0'); stage = Stage.Pin(signed + pins.size, s.total, once && s.total - signed > 1, alreadySigned = signed, demo = demo) }
             is Stage.Problem -> close()
             is Stage.Done, Stage.Home -> stage = Stage.Home
         }
@@ -458,6 +461,5 @@ class SignerFlow(private val app: Context) {
 
     companion object {
         const val CONNECT_TIMEOUT_MS = 30_000L
-        const val TEST_CAN = "000000"
     }
 }

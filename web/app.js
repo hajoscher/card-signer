@@ -9,6 +9,10 @@ const CardSignerApp = (() => {
   'use strict';
   const L = CardSignerLink, Q = CardSignerQr, P = CardSignerPdf;
   const CODE_LIFETIME_MS = 120_000;
+  // Card Signer's demo key (CAN 000000; app/src/main/assets, tools/make-demo-key.sh): its certificate's SHA-256.
+  const DEMO_CERTIFICATE = '77e31732321fb4ca2686f6994f32a5869c64f3fc3fd6e7a24296d9be8e9df994';
+  const isDemo = async certificate => [...new Uint8Array(await crypto.subtle.digest('SHA-256', certificate))]
+    .map(b => b.toString(16).padStart(2, '0')).join('') === DEMO_CERTIFICATE;
   const $ = sel => document.querySelector(sel);
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const icon = id => `<svg aria-hidden="true"><use href="#i-${id}"/></svg>`;
@@ -429,6 +433,7 @@ const CardSignerApp = (() => {
       const where = !p ? { corner: null } : p.field ? { field: p.field } : p.rect ? { page: p.page, rect: p.rect } : { page: p.page, corner: p.corner };
       const certificate = await session.request({ title: state.file.name.slice(0, 120), pages: state.pages, origin: location.hostname || 'this computer', signatures: 1 });
       const issuer = P.certificateParts(certificate).issuerName || 'the card issuer';
+      const demo = await isDemo(certificate);
       progress(['Phone connected', `Certificate from ${issuer}`], 'Signing…');
       const when = new Date();
       const result = await P.sign(state.bytes, {
@@ -437,7 +442,7 @@ const CardSignerApp = (() => {
       });
       await session.finish().catch(() => {}); // the signature is made; a missed "done" changes nothing
       state.session = null;
-      await done(result, issuer, when);
+      await done(result, issuer, when, demo);
     } catch (e) {
       if (state.cancelled) { state.cancelled = false; return; } // Cancel closed the link: its screen is up already
       if (state.session) await state.session.abort(e instanceof L.LinkError ? e.code : 'bad_message');
@@ -455,12 +460,13 @@ const CardSignerApp = (() => {
     if (s) await s.abort('declined');
   }
 
-  /** Done: the signed PDF takes the original's place on the left. */
-  async function done(result, issuer, when) {
+  /** Done: the signed PDF takes the original's place on the left. A demo signature says so (DM5). */
+  async function done(result, issuer, when, demo = false) {
     state.phase = 'done';
     const name = state.file.name.replace(/\.pdf$/i, '') + ' (signed).pdf';
     const url = URL.createObjectURL(new Blob([result.pdf], { type: 'application/pdf' }));
-    side(`<div class="banner ok">${icon('check')}<span><b>Signed with your card.</b></span></div>
+    side(`${demo ? `<div class="banner warn">${icon('info')}<span><b>Signed with the demo key.</b> This signature is not valid: try it with your card for a real one.</span></div>`
+      : `<div class="banner ok">${icon('check')}<span><b>Signed with your card.</b></span></div>`}
       <div class="rows">
         <div><span>File</span><span>${esc(name)}</span></div>
         <div><span>Certificate from</span><span>${esc(issuer)}</span></div>

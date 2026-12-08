@@ -10,9 +10,9 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const P = require('../pdf-sign.js');
 
-const ASSETS = path.join(__dirname, '../../app/src/debug/assets');
-const certificate = new Uint8Array(fs.readFileSync(path.join(ASSETS, 'test_signer.crt')));
-const key = crypto.createPrivateKey({ key: fs.readFileSync(path.join(ASSETS, 'test_signer.pk8')), format: 'der', type: 'pkcs8' });
+const ASSETS = path.join(__dirname, '../../app/src/main/assets');
+const certificate = new Uint8Array(fs.readFileSync(path.join(ASSETS, 'demo_signer.crt')));
+const key = crypto.createPrivateKey({ key: fs.readFileSync(path.join(ASSETS, 'demo_signer.pk8')), format: 'der', type: 'pkcs8' });
 const OUT = process.env.CARD_SIGNER_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'card-signer-web-'));
 
 /** EMSA-PSS (SHA-256, MGF1-SHA-256) from a hash, then raw RSA: what the card does. */
@@ -112,7 +112,7 @@ test('a signature that does not match the certificate is refused', async () => {
 });
 
 test('pyHanko validates every signature', { skip: !process.env.CHECK_PYTHON && 'set CHECK_PYTHON to a Python with pyHanko' }, () => {
-  const report = execFileSync(process.env.CHECK_PYTHON, [path.join(__dirname, 'check_signed.py'), path.join(ASSETS, 'test_signer.crt'), ...written], { encoding: 'utf8' });
+  const report = execFileSync(process.env.CHECK_PYTHON, [path.join(__dirname, 'check_signed.py'), path.join(ASSETS, 'demo_signer.crt'), ...written], { encoding: 'utf8' });
   process.stdout.write(report.replace(/^/gm, '# '));
   assert.doesNotMatch(report, /FAIL/);
 });
