@@ -27,4 +27,7 @@ node --test web/tests/*.test.js     # the page: protocol, QR code, PDF signing
 fixed test values: both sides must produce them. With `CHECK_PYTHON` set to a Python that has
 pyHanko, the page's tests also validate the signed PDFs.
 
+Pull requests are not accepted for now (no contributor licence agreement yet); issues are
+welcome. See `CONTRIBUTING.md`.
+
 Licence: EUPL-1.2.
