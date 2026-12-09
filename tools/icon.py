@@ -1,13 +1,16 @@
-"""The app icon: a pen drawing the NFC waves (mock I2, pen in light blue). One geometry for all of:
+"""The app icon: NFC waves, the outer one turning into a handwritten signature with an underline.
+One geometry for all of:
 
 - app/src/main/res/drawable/ic_launcher_foreground.xml, ic_launcher_monochrome.xml (themed icons)
 - app/src/main/res/mipmap-anydpi/ic_launcher.xml, ic_launcher_round.xml, values/ic_launcher.xml
+- app/src/dev/res/values/ic_launcher.xml: the dev build in orange
 - fastlane/metadata/android/en-US/images/icon.png (512 × 512), featureGraphic.png (1024 × 500),
   drawn with headless Chrome
 
     python3 tools/icon.py
 
-Coordinates are in the adaptive icon's 108 × 108 dp canvas; launchers show the middle 72.
+Coordinates are in the adaptive icon's 108 × 108 dp canvas; launchers show the middle 72, and
+the drawing is fitted into the circle every launcher shape keeps (diameter FIT around 54, 54).
 """
 import math
 import os
@@ -16,78 +19,89 @@ import subprocess
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BLUE, WAVES, PEN = "#2A57C0", "#FFFFFF", "#DCE6FB"
+BLUE, ORANGE, LINE, LIGHT = "#2A57C0", "#C2571A", "#FFFFFF", "#DCE6FB"
 
-# The waves: three arcs around (CX, CY), opening right; the outer one is still being drawn.
-CX, CY, RADII, WAVE_W = 26, 54, (8, 16, 24), 5.5
-OUTER_END = -15  # degrees: where the pen's tip is on the outer wave
-PEN_ANGLE, PEN_SCALE = 65, 0.64
+# Drawn first around (CX, CY), then fitted: three waves opening right; the outer one leaves its
+# arc at END degrees and goes on as cursive loops (HEIGHTS, leaning by SLANT), then underlines them.
+CX, CY, RADII, END = 26, 54, (8, 16, 24), -38
+HEIGHTS, STEP, LOOP, SLANT, BASE = (13, 6, 4.5, 10.5), 1.35, 2.8, 0.45, 71.5
+STROKE, FIT = 3.7, 62
 
 
 def point(a, r):
     return CX + r * math.cos(math.radians(a)), CY - r * math.sin(math.radians(a))
 
 
-def arc(r, a0, a1):
-    (x0, y0), (x1, y1) = point(a0, r), point(a1, r)
-    return f"M{x0:.2f},{y0:.2f} A{r},{r} 0 0,1 {x1:.2f},{y1:.2f}"
+def arc_points(r, a0, a1, n=24):
+    return [point(a0 + (a1 - a0) * i / n, r) for i in range(n + 1)]
 
 
-def waves():
-    return [arc(r, 50, -50) for r in RADII[:-1]] + [arc(RADII[-1], 50, OUTER_END)]
+def bez(p0, p1, p2, p3, n=16):
+    return [tuple((1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d
+                  for a, b, c, d in zip(p0, p1, p2, p3)) for t in (i / n for i in range(1, n + 1))]
 
 
-def pen_shapes():
-    """The pen as filled paths: its tip on the end of the outer wave."""
-    tx, ty = point(OUTER_END, RADII[-1])
-    c, s, k = math.cos(math.radians(PEN_ANGLE)), math.sin(math.radians(PEN_ANGLE)), PEN_SCALE
+def strokes():
+    """The three waves as point lists; the last one carries the signature."""
+    ex, ey = point(END, RADII[-1])
+    tx, ty = math.sin(math.radians(END)), math.cos(math.radians(END))  # the arc's direction at its end
+    loops, n = [], len(HEIGHTS)
+    per = 48
+    for i in range(per * n + 1):
+        t = 2 * math.pi * n * i / (per * n)
+        h = HEIGHTS[min(int(t // (2 * math.pi)), n - 1)]
+        y = BASE - h * (1 - math.cos(t)) / 2
+        loops.append((ex + 4.5 + STEP * t + LOOP * math.sin(t) + SLANT * (BASE - y), y))
+    outer = arc_points(RADII[-1], 50, END)
+    first = loops[0]
+    outer += bez((ex, ey), (ex + tx * 4, ey + ty * 4), (first[0] - 3.5, first[1] + 0.2), first)
+    outer += loops[1:]
+    lx, ly = loops[-1]
+    outer += bez((lx, ly), (lx + 5, ly - 0.5), (lx + 7, ly + 6), (lx + 1, ly + 8.5))
+    ux, uy = outer[-1]
+    outer += bez((ux, uy), (ux - 6, uy + 2.4), (ex + 14, uy + 3.4), (ex + 4, uy + 3.0))
+    return [arc_points(r, 50, -50) for r in RADII[:-1]] + [outer]
 
-    def tf(x, y):
-        y -= 2  # the drawn tip is 2 units below the local origin
-        x, y = x * k, y * k
-        return tx + x * c - y * s, ty + x * s + y * c
 
-    def P(x, y):
-        X, Y = tf(x, y)
-        return f"{X:.2f},{Y:.2f}"
+def fitted():
+    """The strokes scaled and moved so that they, with their width, fill the circle FIT wide."""
+    lines = strokes()
+    pts = [p for line in lines for p in line]
+    mx = (min(x for x, _ in pts) + max(x for x, _ in pts)) / 2
+    my = (min(y for _, y in pts) + max(y for _, y in pts)) / 2
+    reach = max(math.hypot(x - mx, y - my) for x, y in pts) + STROKE / 2
+    k = FIT / 2 / reach
+    return [[(54 + (x - mx) * k, 54 + (y - my) * k) for x, y in line] for line in lines], STROKE * k
 
-    def rounded(x, y, w, h, r):
-        R = f"{r * k:.2f},{r * k:.2f}"
-        return (f"M{P(x + r, y)} L{P(x + w - r, y)} A{R} 0 0,1 {P(x + w, y + r)} L{P(x + w, y + h - r)} "
-                f"A{R} 0 0,1 {P(x + w - r, y + h)} L{P(x + r, y + h)} A{R} 0 0,1 {P(x, y + h - r)} "
-                f"L{P(x, y + r)} A{R} 0 0,1 {P(x + r, y)} Z")
 
-    body = rounded(-5, -44, 10, 34, 2.5)
-    cap = rounded(-5, -50, 10, 5, 2)
-    tip = f"M{P(-5, -10)} L{P(5, -10)} L{P(0, 2)} Z"
-    nx, ny = tf(0, -3)
-    r = 1.6 * k
-    dot = f"M{nx - r:.2f},{ny:.2f} A{r:.2f},{r:.2f} 0 1,0 {nx + r:.2f},{ny:.2f} A{r:.2f},{r:.2f} 0 1,0 {nx - r:.2f},{ny:.2f} Z"
-    return [body, cap, tip], dot
+def path(line):
+    return f"M{line[0][0]:.2f},{line[0][1]:.2f} " + " ".join(f"L{x:.2f},{y:.2f}" for x, y in line[1:])
 
 
 def vector(mono=False):
-    shapes, dot = pen_shapes()
+    lines, width = fitted()
     out = ['<?xml version="1.0" encoding="utf-8"?>',
-           f"<!-- Generated by tools/icon.py: the pen drawing the NFC waves{', one colour for themed icons' if mono else ''}. -->",
+           f"<!-- Generated by tools/icon.py: NFC waves turning into a signature{', one colour for themed icons' if mono else ''}. -->",
            '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
            '    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">']
-    for d in waves():
-        out.append(f'    <path android:pathData="{d}" android:strokeColor="{"#FFFFFFFF" if mono else WAVES}" '
-                   f'android:strokeWidth="{WAVE_W}" android:strokeLineCap="round" android:fillColor="#00000000" />')
-    for d in shapes:
-        out.append(f'    <path android:pathData="{d}" android:fillColor="{"#FFFFFFFF" if mono else PEN}" />')
-    if not mono:
-        out.append(f'    <path android:pathData="{dot}" android:fillColor="{BLUE}" />')
+    for line in lines:
+        out.append(f'    <path android:pathData="{path(line)}" android:strokeColor="{"#FFFFFFFF" if mono else LINE}" '
+                   f'android:strokeWidth="{width:.2f}" android:strokeLineCap="round" android:strokeLineJoin="round" '
+                   'android:fillColor="#00000000" />')
     out.append("</vector>")
     return "\n".join(out) + "\n"
 
 
 def svg(view="18 18 72 72", size=512):
-    shapes, dot = pen_shapes()
-    w = "".join(f'<path d="{d}" fill="none" stroke="{WAVES}" stroke-width="{WAVE_W}" stroke-linecap="round"/>' for d in waves())
-    p = "".join(f'<path d="{d}" fill="{PEN}"/>' for d in shapes) + f'<path d="{dot}" fill="{BLUE}"/>'
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="{view}">{w}{p}</svg>'
+    lines, width = fitted()
+    w = "".join(f'<path d="{path(line)}" fill="none" stroke="{LINE}" stroke-width="{width:.2f}" '
+                'stroke-linecap="round" stroke-linejoin="round"/>' for line in lines)
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="{view}">{w}</svg>'
+
+
+def background(color, note=""):
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n' + note +
+            f'    <color name="ic_launcher_background">{color}</color>\n</resources>\n')
 
 
 def write(rel, text):
@@ -127,9 +141,9 @@ def main():
     write("app/src/main/res/drawable/ic_launcher_monochrome.xml", vector(mono=True))
     write("app/src/main/res/mipmap-anydpi/ic_launcher.xml", ADAPTIVE)
     write("app/src/main/res/mipmap-anydpi/ic_launcher_round.xml", ADAPTIVE)
-    write("app/src/main/res/values/ic_launcher.xml",
-          '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
-          f'    <color name="ic_launcher_background">{BLUE}</color>\n</resources>\n')
+    write("app/src/main/res/values/ic_launcher.xml", background(BLUE))
+    write("app/src/dev/res/values/ic_launcher.xml",
+          background(ORANGE, "    <!-- The dev build in orange, so it isn't mistaken for the Play one (blue). -->\n"))
 
     images = "fastlane/metadata/android/en-US/images"
     os.makedirs(os.path.join(ROOT, images), exist_ok=True)
@@ -140,8 +154,8 @@ def main():
     font = os.path.join(ROOT, "app/src/main/res/font/atkinson_next.ttf")
     chrome_png(base + f"""<style>@font-face{{font-family:A;src:url('file://{font}')}}
       .g{{width:1024px;height:500px;background:{BLUE};display:flex;align-items:center;gap:28px;padding-left:96px;box-sizing:border-box;font-family:A,sans-serif;color:#fff}}
-      h1{{font-size:76px;margin:0;letter-spacing:-1px}} p{{font-size:30px;margin:10px 0 0;color:{PEN}}}</style>
-      <div class="g">{svg(size=300)}<div><h1>Card Signer</h1><p>Sign on your computer<br>with your ID card and phone</p></div></div>""",
+      h1{{font-size:76px;margin:0;letter-spacing:-1px}} p{{font-size:30px;margin:10px 0 0;color:{LIGHT}}}</style>
+      <div class="g">{svg(size=300)}<div><h1>Card Signer</h1><p>Sign PDFs on your phone<br>with your ID card</p></div></div>""",
                f"{images}/featureGraphic.png", 1024, 500)
 
 
