@@ -11,11 +11,17 @@ nothing on a computer.
 - **The signature:** PAdES Baseline B, RSASSA-PSS with SHA-256 by the card; PDFBox for the PDF,
   Bouncy Castle for the CMS. No timestamp (that would need the internet).
 - **The app:** NFC is its only permission. No internet permission, no Google Play services.
-- **From a computer or a website:** the file travels with what the systems already have
-  (download on the phone, Quick Share, email, Drive) and back the same way. `web/index.html`
-  says how.
+- **From a computer:** the file travels with what the systems already have (Quick Share,
+  email, Drive) and back the same way.
 
 The card code comes from Pluma.
+
+## For a website
+
+Nothing to add: offer the PDF for download and take the signed copy as an upload. On the phone,
+the person opens the download with Card Signer, signs, and uploads "… (signed).pdf" from
+Downloads. To start from a computer, show a QR code of your page's address: the phone's camera
+opens it in the browser, and the same steps follow. Card Signer never talks to your server.
 
 ## Two builds
 

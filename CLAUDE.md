@@ -15,7 +15,7 @@ shown, so a scam page could get a qualified signature on a document the person n
   product decision: ask first.
 - `web/privacy.html`, the Play texts in `fastlane/` and `README.md` promise this. Anything that
   would make one of them untrue needs the user's decision, and then all three change together.
-- `web/index.html` is a static how-to: no scripts, no requests. `web/computer.html` (dev flavor)
+- `web/` holds the privacy policy (Play needs its URL) and `computer.html` (dev flavor), which
   has no server and makes no requests: the PDF stays in the browser, pdf.js is vendored
   (`web/vendor/pdfjs`), and the page must still work opened as a file (classic scripts).
 

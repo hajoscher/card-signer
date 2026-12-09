@@ -12,7 +12,7 @@ steps. For a personal developer account made after November 2023.
 | The bundle | `./gradlew :app:bundlePlayRelease` → `app/build/outputs/bundle/playRelease/app-play-release.aab`. Only the `play` flavor: **never upload `dev`** (it signs a computer's hashes, which the phone can't show) |
 | Store texts | `fastlane/metadata/android/en-US/` (title, short and full description, changelogs by versionCode); F-Droid reads the same folder |
 | Graphics | `fastlane/metadata/android/en-US/images/`: `icon.png` 512 × 512, `featureGraphic.png` 1024 × 500, `phoneScreenshots/` |
-| Privacy policy | `web/privacy.html`, published next to the how-to page (`web/index.html`) |
+| Privacy policy | `web/privacy.html` |
 
 Release builds have no logging and no debug hooks: both are behind `BuildConfig.DEBUG`. They do
 have the demo key (`app/src/main/assets`, made by `tools/make-demo-key.sh`): CAN 000000 signs with
@@ -22,8 +22,8 @@ PDFBox and Bouncy Castle load classes by name); check the download size Play sho
 ## Steps
 
 1. **Upload key:** `tools/make-upload-key.sh`, then back up the `.jks` file and its password.
-2. **Publish the web page and the privacy policy** (GitHub Pages from `web/`). The privacy URL goes
-   into Play Console, the how-to page (`index.html`) into the store listing's website field.
+2. **Publish the privacy policy** (GitHub Pages from `web/`, which also serves `computer.html` for the dev build). The privacy URL goes
+   into Play Console; the store listing's website field gets the repository's address.
 3. **Create the app** in Play Console: name "Card Signer", default language English (United
    Kingdom or United States), app, free. Use Play App Signing (the default).
 4. **App content** (Policy › App content), answers below.
