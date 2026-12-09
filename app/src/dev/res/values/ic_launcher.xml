@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The dev build in orange, so it isn't mistaken for the Play one (blue). -->
+    <color name="ic_launcher_background">#C2571A</color>
+</resources>
