@@ -5,6 +5,10 @@ computer prepares the document and computes the hashes. The phone reads the card
 asks the person for the card number (CAN) and the signature PIN, and returns one signature for
 each hash. The document never leaves the computer, and the CAN and PIN never leave the phone.
 
+Only the **dev build** speaks it (see `README.md`); the app on Google Play signs PDFs on the
+phone instead. The phone can't show what a hash is of, so the person must trust the computer's
+program completely: use it only with a program you control.
+
 Two implementations of the computer's side are in this repository: `web/link.js`, for a web
 page (WebCrypto and Web Bluetooth), and the phone's side in `app/…/link/`. Both are tested
 against the fixed values in `app/src/test/resources/phone_link_vectors.json`.

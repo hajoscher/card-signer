@@ -144,12 +144,14 @@ class SignerFlow(private val app: Context) {
 
     // ── S1, S2 ──
 
-    fun scan() { stage = Stage.Scan() }
+    /** Only the dev build signs for a computer (see app/build.gradle.kts). */
+    fun scan() { if (BuildConfig.COMPUTER_LINK) stage = Stage.Scan() }
     fun openSettings() { stage = Stage.Settings }
     fun openPinSetting() { stage = Stage.PinSetting }
 
     /** A code from the camera (or adb in debug builds). True if it is a Card Signer code. */
     fun scanned(text: String): Boolean {
+        if (!BuildConfig.COMPUTER_LINK) return false
         val ok = runCatching { QrCode.parse(text) }.isSuccess
         if (!ok) { if (stage is Stage.Scan) stage = Stage.Scan(refused = true); return false }
         qrText = text

@@ -1,26 +1,39 @@
 # Card Signer
 
-A small Android app that makes the phone the signing device for a computer: hold your ID card
-to the phone, type the card number (CAN) and the signature PIN on the phone, and the computer
-gets the signatures. The computer needs no card reader and no vendor middleware.
+A small Android app that signs PDFs with your ID card on the phone: open a PDF with it, look
+through every page, place the stamp, type the card number (CAN) and the signature PIN, and hold
+the card to the phone. The signed copy goes to Downloads. No card reader, no vendor middleware,
+nothing on a computer.
 
-- **The computer:** the page in `web/`, which signs a PDF in Chrome or Edge with nothing to
-  install and no server: the PDF stays in the browser. You place the stamp on the page, or in
-  the form's own signature field; pdf.js (in `web/vendor/pdfjs`, Apache-2.0) draws the pages.
-  Open `web/index.html` as a file, or serve the folder over HTTPS. Or any program that speaks
-  the protocol.
-- **The link:** the computer shows a QR code; the phone scans it, then they talk over Bluetooth
-  Low Energy, encrypted with a key from that code. No internet in between.
-- **The app:** NFC, camera, nearby devices. No internet permission, no Google Play services.
+- **What you see is what you sign:** the phone signs only the file it shows. PDFs that could
+  look different elsewhere (scripts, optional content, XFA, attachments, hidden annotations,
+  unsigned changes after a signature) are refused. Every page must be seen before signing.
+- **The signature:** PAdES Baseline B, RSASSA-PSS with SHA-256 by the card; PDFBox for the PDF,
+  Bouncy Castle for the CMS. No timestamp (that would need the internet).
+- **The app:** NFC is its only permission. No internet permission, no Google Play services.
+- **From a computer or a website:** the file travels with what the systems already have
+  (download on the phone, Quick Share, email, Drive) and back the same way. `web/index.html`
+  says how.
 
-The protocol: `docs/PROTOCOL.md`. The card code comes from Pluma.
+The card code comes from Pluma.
+
+## Two builds
+
+| Flavor | What | Application ID |
+|---|---|---|
+| `play` | The app above: what Google Play gets | `io.github.hajoscher.cardsigner` |
+| `dev` | Adds signing for a computer: the phone scans the computer's QR code and sends signatures of the hashes it gets over Bluetooth LE (`docs/PROTOCOL.md`, the page `web/computer.html`). Camera and Bluetooth permissions. | `…cardsigner.dev` |
+
+The dev build is for tests with a computer program you trust. It never goes to Play: the phone
+can't show what a hash is of, so any web page could have the card sign a document the person
+never saw.
 
 ## Build and test
 
 ```sh
-./gradlew :app:testDebugUnitTest     # the protocol, against the fixed test values
-./gradlew :app:assembleDebug
-node --test web/tests/*.test.js     # the page: protocol, QR code, PDF signing
+./gradlew :app:testPlayDebugUnitTest :app:testDevDebugUnitTest
+./gradlew :app:assemblePlayDebug      # or assembleDevDebug
+node --test web/tests/*.test.js       # computer.html: protocol, QR code, PDF signing
 ```
 
 `phone_link_vectors.json` (in `app/src/test/resources` and `web/tests`) holds the protocol's

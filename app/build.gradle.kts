@@ -16,11 +16,30 @@ android {
 
     defaultConfig {
         applicationId = "io.github.hajoscher.cardsigner"
-        // 31: the Bluetooth permissions without location (BLUETOOTH_ADVERTISE, BLUETOOTH_CONNECT)
+        // 31: the dev build's Bluetooth permissions without location (BLUETOOTH_ADVERTISE, BLUETOOTH_CONNECT)
         minSdk = 31
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
+    }
+
+    // play: what Google Play gets. It signs PDFs on the phone; NFC is its only permission.
+    // dev: adds signing for a computer (QR code, Bluetooth, docs/PROTOCOL.md) for tests with a
+    // program you trust. It is never uploaded to Play: the phone signs hashes it can't show, so
+    // any web page could ask for a signature on a document the person never saw.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("play") {
+            dimension = "edition"
+            isDefault = true
+            buildConfigField("boolean", "COMPUTER_LINK", "false")
+        }
+        create("dev") {
+            dimension = "edition"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            buildConfigField("boolean", "COMPUTER_LINK", "true")
+        }
     }
 
     signingConfigs {
@@ -91,12 +110,12 @@ dependencies {
     }
     implementation(libs.bouncycastle.pkix)
 
-    // The computer's QR code: CameraX and zxing, no Google Play services
-    implementation(libs.camera.camera2)
-    implementation(libs.camera.lifecycle)
-    implementation(libs.camera.view)
-    implementation(libs.zxing.core)
-    implementation(libs.guava)
+    // dev only, the computer's QR code: CameraX and zxing, no Google Play services
+    "devImplementation"(libs.camera.camera2)
+    "devImplementation"(libs.camera.lifecycle)
+    "devImplementation"(libs.camera.view)
+    "devImplementation"(libs.zxing.core)
+    "devImplementation"(libs.guava)
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)

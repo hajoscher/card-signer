@@ -2,17 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Four permissions, and no INTERNET: the app can't send anything except to the computer whose code was scanned. -->
+    <!-- One permission, NFC, and no INTERNET: the app can't send anything anywhere. A PDF comes
+         from the app it is opened or shared from, and the signed copy goes to Downloads.
+         The dev build adds the camera and Bluetooth for signing for a computer (src/dev). -->
     <uses-permission android:name="android.permission.NFC" />
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <!-- CameraX 1.7 brings media3 (for video, unused here), which asks for this one. -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <uses-feature android:name="android.hardware.nfc" android:required="true" />
-    <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:name=".App"

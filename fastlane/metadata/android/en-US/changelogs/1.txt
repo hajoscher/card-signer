@@ -1,1 +1,1 @@
-First release: sign for a computer with your Maltese ID or residence card, change a PIN, and a demo key to try it without a card.
+First release: sign PDFs on your phone with your Maltese ID or residence card, change a PIN, and a demo key to try it without a card.

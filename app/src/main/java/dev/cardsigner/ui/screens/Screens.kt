@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.cardsigner.BuildConfig
 import dev.cardsigner.R
 import dev.cardsigner.Recent
 import dev.cardsigner.Settings
@@ -115,12 +116,13 @@ internal fun bold(head: String, rest: String) = buildAnnotatedString {
 @Composable
 fun HomeScreen(recent: List<Recent>, a: Actions) = ScreenColumn {
     NavBar(L.appName) { IconBtn(PIcons.Settings, L.s(R.string.home_settings), a.settings) }
-    // F1: "Sign for a computer" is hidden until the phone gets the document itself (B, to be decided).
+    // F1. Signing for a computer is in the dev build only: the phone can't show what a computer's hashes are of.
     PdfPhoneCard(Modifier.align(Alignment.CenterHorizontally).padding(top = 18.dp, bottom = 14.dp))
     Text(L.s(R.string.home_title), style = Type.Title.copy(fontSize = 18.sp, textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth())
     Text(L.s(R.string.home_pdf_body), style = Type.Small.copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp))
     Spacer(Modifier.height(12.dp))
     PBtn(L.s(R.string.home_sign_pdf), a.pickPdf, Modifier.fillMaxWidth(), icon = PIcons.Sign)
+    if (BuildConfig.COMPUTER_LINK) PBtn(L.s(R.string.home_scan), a.scan, Modifier.fillMaxWidth().padding(top = 8.dp), kind = BtnKind.Secondary, icon = PIcons.Scan)
     if (recent.isNotEmpty()) {
         Section(L.s(R.string.home_recent))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Pc.Surface).border(1.dp, Pc.Line, RoundedCornerShape(12.dp))) {
@@ -177,7 +179,7 @@ private fun PdfPhoneCard(modifier: Modifier) = Canvas(modifier.size(190.dp, 100.
 }
 
 /** The mock's laptop with a code, the phone and the card. */
-@Suppress("unused") // for "Sign for a computer", hidden for now (F1)
+@Suppress("unused") // for "Sign for a computer" (dev build), not shown on Home for now
 @Composable
 private fun LaptopPhoneCard(modifier: Modifier) = Canvas(modifier.size(210.dp, 110.dp)) {
     val u = size.width / 210f
@@ -471,15 +473,21 @@ fun SettingsScreen(settings: Settings, recentCount: Int, a: Actions) = ScreenCol
         Card {
             Perm(PIcons.Nfc, R.string.perm_nfc, R.string.perm_nfc_body)
             HorizontalDivider(color = Pc.Line)
-            Perm(PIcons.Bluetooth, R.string.perm_bt, R.string.perm_bt_body)
-            HorizontalDivider(color = Pc.Line)
-            Perm(PIcons.Scan, R.string.perm_camera, R.string.perm_camera_body)
-            HorizontalDivider(color = Pc.Line)
+            if (BuildConfig.COMPUTER_LINK) {
+                Perm(PIcons.Bluetooth, R.string.perm_bt, R.string.perm_bt_body)
+                HorizontalDivider(color = Pc.Line)
+                Perm(PIcons.Scan, R.string.perm_camera, R.string.perm_camera_body)
+                HorizontalDivider(color = Pc.Line)
+            }
             Perm(PIcons.Offline, R.string.perm_no_internet, R.string.perm_no_internet_body)
         }
-        Section(L.s(R.string.settings_signing))
-        Card {
-            Row1(L.s(R.string.settings_pin), L.s(if (settings.pinOnce) R.string.pin_mode_once else R.string.pin_mode_each) + " ›", onClick = a.pinSetting)
+        Text(L.s(R.string.settings_pdf_source), style = Type.Small, modifier = Modifier.padding(start = 2.dp, top = 8.dp, end = 2.dp))
+        // C2: one PIN for several signatures only matters when a computer asks for several (dev build).
+        if (BuildConfig.COMPUTER_LINK) {
+            Section(L.s(R.string.settings_signing))
+            Card {
+                Row1(L.s(R.string.settings_pin), L.s(if (settings.pinOnce) R.string.pin_mode_once else R.string.pin_mode_each) + " ›", onClick = a.pinSetting)
+            }
         }
         Section(L.s(R.string.settings_card))
         Card {

@@ -21,26 +21,23 @@
 <body>
 <main>
   <h1>Card Signer: privacy</h1>
-  <p class="date">7 December 2026. For the Card Signer app for Android and the Card Signer web page.</p>
-
-  <p><b>In short:</b> Card Signer collects nothing. The app has no internet access, and nothing reaches its developer or anyone else. What you sign goes only to the computer whose code you scanned, encrypted end to end.</p>
-
-  <h2>The app</h2>
-  <ul>
-    <li><b>No internet.</b> The app doesn't have Android's internet permission, so it can't reach any server. There is no account, no advertising, no analytics and no crash reporting.</li>
-    <li><b>Camera:</b> only to read the QR code on the computer's screen. Pictures are not kept.</li>
-    <li><b>NFC:</b> to talk to your ID card while you hold it to the phone.</li>
-    <li><b>Nearby devices (Bluetooth):</b> to connect to the computer that showed the code. The connection is encrypted with a key from that code, so only that computer can read it.</li>
-    <li><b>What the computer gets:</b> your card's signature certificate (it holds your name, as on every signature you make) and the signatures it asked for. What the computer sends the phone: the document's name, its page count, the number of signatures and the data to sign (hashes), never the document itself.</li>
-    <li><b>Your card number (CAN) and PIN</b> are typed on the phone, kept in memory only for as long as the signing takes, and sent only to the card. They are never stored and never sent to the computer.</li>
-    <li><b>Stored on the phone, in the app's private storage:</b> your settings, and a list of the last five signings (the document's name, the number of signatures, the computer's name and the time), which you can clear in Settings. Nothing is included in backups. Uninstalling the app removes it all.</li>
-  </ul>
-
-  <h2>The web page</h2>
-  <p>The page signs the PDF in your browser. The PDF never leaves the computer: the page makes no network requests and has no server behind it. It talks only to your phone, over Bluetooth, encrypted as above. Whoever hosts the page may log visits to it, as any web host does; the page itself sends nothing.</p>
-
-  <h2>Demo signatures</h2>
+  <p class="date">9 December 2026. For the Card Signer app for Android and the Card Signer web page.</p>
+<p><b>In short:</b> Card Signer collects nothing. The app has no internet access, and nothing reaches its developer or anyone else. The PDF you sign stays on your phone; the signed copy goes only where you send it.</p>
+<h2>The app</h2>
+<ul>
+<li><b>No internet.</b> The app doesn't have Android's internet permission, so it can't reach any server. There is no account, no advertising, no analytics and no crash reporting.</li>
+<li><b>NFC</b> is its only permission: to talk to your ID card while you hold it to the phone.</li>
+<li><b>The PDF:</b> the app sees only the PDF you open or share with it; Android hands over just that file, and the app has no access to your other files. While you look at it, a copy is kept in the app's private storage, and deleted when you close it.</li>
+<li><b>The signed copy</b> is saved in your phone's Downloads. Like every signature, it holds your card's signature certificate, with your name. It leaves the phone only if you share or upload it.</li>
+<li><b>Your card number (CAN) and PIN</b> are typed on the phone, kept in memory only for as long as the signing takes, and sent only to the card. They are never stored.</li>
+<li><b>Stored on the phone, in the app's private storage:</b> your settings, and a list of the last five signings (the file's name and the time), which you can clear in Settings. Nothing is included in backups. Uninstalling the app removes it all.</li>
+</ul>
+<h2>The web page</h2>
+<p>The page explains how to sign. It has no scripts, makes no network requests and has no server behind it. Whoever hosts it may log visits to it, as any web host does; the page itself sends nothing.</p>
+<h2>Demo signatures</h2>
   <p>With the demo card number 000000 the app signs with a demo key built into it. Nothing about you is involved.</p>
+<h2>The dev build</h2>
+<p>A separate build for testing, not on Google Play, can also sign for a computer: it scans a QR code with the camera and talks to that computer over Bluetooth, encrypted with a key from the code. The computer gets the signature certificate and the signatures; the CAN and the PIN still go only to the card. Its page is <a href="computer.html">computer.html</a>.</p>
 
   <h2>Changes and contact</h2>
   <p>If this changes, the new version will be here, with its date. Card Signer is open source (EUPL-1.2), so what it does can be checked in its code. Questions: <a href="mailto:hdrescher@gmail.com">hdrescher@gmail.com</a>.</p>

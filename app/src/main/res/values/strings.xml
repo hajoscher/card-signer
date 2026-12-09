@@ -214,6 +214,7 @@
     <string name="perm_camera_body">To scan that code.</string>
     <string name="perm_no_internet">No internet</string>
     <string name="perm_no_internet_body">The app has no permission to use the network.</string>
+    <string name="settings_pdf_source">PDFs come from the app you open or share them from; Android hands over only that file.</string>
     <string name="settings_signing">Signing</string>
     <string name="settings_pin">Signature PIN</string>
     <string name="settings_phone">This phone</string>

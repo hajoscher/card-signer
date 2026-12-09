@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- This page sends nothing anywhere: no requests, no forms. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>Card Signer · sign for a computer (dev build)</title>
+<style>
+  :root {
+    --ink: #16243F; --ink-2: #4A5872; --ink-3: #7A869A; --line: #DCE2EA; --paper: #EEF1F4;
+    --action: #2A57C0; --action-soft: #E6ECF8; --ok: #1D7A57; --ok-soft: #E2F2EA;
+    --warn-soft: #FBEFD9; --bad: #B23A32; --bad-soft: #F8E3E1;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--paper); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; align-items: center; }
+  main { width: min(480px, calc(100% - 32px)); margin: 8vh 0 24px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px 24px; box-shadow: 0 18px 40px -28px rgba(22,36,63,.45); }
+  h1 { font-size: 19px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h1 .meta { font-weight: 400; color: var(--ink-2); font-size: 15px; }
+  p { margin: 0 0 12px; color: var(--ink-2); }
+  .fine { font-size: 13px; color: var(--ink-3); margin: 14px 0 0; }
+  .drop { display: block; border: 1.5px dashed #B9C3D1; border-radius: 10px; padding: 26px 12px; text-align: center; cursor: pointer; color: var(--ink); }
+  .drop:hover, .drop.over { border-color: var(--action); background: var(--action-soft); }
+  .drop:focus-within { outline: 2px solid var(--action); outline-offset: 2px; }
+  .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .drop svg { width: 24px; height: 24px; color: var(--action); display: block; margin: 0 auto 6px; }
+  .row { display: flex; gap: 16px; align-items: center; }
+  .qr { width: 132px; height: 132px; flex: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  label.inline { display: flex; gap: 8px; align-items: center; margin: 4px 0 16px; color: var(--ink-2); }
+  select { font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; background: #fff; }
+  button, a.button { font: inherit; font-weight: 600; border: 0; border-radius: 9px; padding: 9px 16px; cursor: pointer; text-decoration: none; display: inline-block; }
+  button.primary, a.button.primary { background: var(--action); color: #fff; }
+  a.button:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  button.text { background: none; color: var(--action); padding: 9px 6px; }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  .buttons { display: flex; gap: 8px; align-items: center; margin-top: 16px; }
+  .banner { display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 14px; margin: 0 0 12px; }
+  .banner svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+  .banner.ok { background: var(--ok-soft); color: #145A40; }
+  .banner.warn { background: var(--warn-soft); color: #6E4206; }
+  .banner.bad { background: var(--bad-soft); color: #7E2620; }
+  .steps { list-style: none; padding: 0; margin: 12px 0; }
+  .steps li { display: flex; gap: 8px; align-items: center; color: var(--ink-2); margin: 3px 0; }
+  .steps li svg { width: 16px; height: 16px; color: var(--ok); flex: none; }
+  .steps li.now { color: var(--ink); font-weight: 600; }
+  .steps li.now::before { content: ""; width: 12px; height: 12px; margin: 0 2px; border: 2px solid var(--action); border-right-color: transparent; border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  @media (prefers-reduced-motion: reduce) { .steps li.now::before { animation: none; } }
+  .rows { border: 1px solid var(--line); border-radius: 10px; margin: 12px 0; }
+  .rows div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 14px; }
+  .rows div:first-child { border-top: 0; }
+  .rows span:first-child { color: var(--ink-2); }
+  .rows span:last-child { text-align: right; font-weight: 500; overflow-wrap: anywhere; }
+  /* Step 1: the page with the stamp, next to the code */
+  main.wide { width: min(760px, calc(100% - 32px)); }
+  .split { display: flex; gap: 24px; margin-top: 12px; }
+  .viewer { width: 340px; flex: none; }
+  .side { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .side .buttons { margin-top: 4px; flex-wrap: wrap; }
+  .pager { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
+  .pager button { width: 28px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink-2); display: grid; place-items: center; }
+  .pager button:disabled { opacity: .35; cursor: default; }
+  .pager svg { width: 15px; height: 15px; }
+  .sheet { width: 340px; height: 440px; display: grid; place-items: center; background: var(--paper); border-radius: 8px; }
+  .stage { position: relative; background: #fff; box-shadow: 0 1px 6px rgba(20,30,50,.22); cursor: crosshair; touch-action: none; }
+  .stage canvas { display: block; }
+  .boxes { position: absolute; inset: 0; }
+  .hint { font-size: 12.5px; color: var(--ink-3); margin: 8px 0 0; min-height: 36px; }
+  .field { position: absolute; border: 1.5px dashed var(--action); background: rgba(42,87,192,.05); border-radius: 2px; color: var(--action); font: 600 11px/1 system-ui, sans-serif; padding: 0; cursor: pointer; overflow: hidden; }
+  .field:hover { background: rgba(42,87,192,.12); }
+  .stamp { position: absolute; border: 1.5px solid var(--action); background: rgba(42,87,192,.08); border-radius: 2px; color: #1D3A80; cursor: move; box-shadow: 0 0 0 3px rgba(42,87,192,.18); overflow: visible; }
+  .stamp:focus { outline: none; box-shadow: 0 0 0 3px rgba(42,87,192,.45); }
+  .stamp .lines { position: absolute; transform-origin: 0 0; line-height: 1.25; white-space: nowrap; overflow: hidden; color: #000; font-family: Helvetica, Arial, sans-serif; pointer-events: none; }
+  .stamp .hd { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid var(--action); }
+  .stamp .tl { left: -6px; top: -6px; cursor: nwse-resize; } .stamp .br { right: -6px; bottom: -6px; cursor: nwse-resize; }
+  .stamp .tr { right: -6px; top: -6px; cursor: nesw-resize; } .stamp .bl { left: -6px; bottom: -6px; cursor: nesw-resize; }
+  .stamp .bin { position: absolute; right: 10px; top: -14px; width: 26px; height: 26px; padding: 0; border-radius: 50%; background: #fff; border: 1px solid var(--line); box-shadow: 0 1px 4px rgba(20,30,50,.2); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }
+  .stamp .bin:hover { color: var(--bad); }
+  .stamp .bin svg { width: 14px; height: 14px; }
+  .step { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); margin: 0 0 8px; }
+  .step span { width: 22px; height: 22px; border-radius: 50%; background: var(--action); color: #fff; font-size: 12.5px; display: grid; place-items: center; flex: none; }
+  .qr.big { width: 200px; height: 200px; margin: 4px 0 12px; }
+  .side .banner { margin-bottom: 12px; }
+  .side .rows { margin-top: 0; }
+  .stage.fixed { cursor: default; }
+  .stamp.fixed { cursor: default; box-shadow: none; }
+  @media (max-width: 700px) { .split { flex-direction: column; } .viewer { width: auto; } }
+  footer { font-size: 12.5px; color: var(--ink-3); margin-bottom: 24px; }
+  footer a { color: inherit; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5 16 12l-6.5 6.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+</svg>
+
+<main id="app" aria-live="polite">
+  <noscript><p>This page needs JavaScript: it signs the PDF in your browser.</p></noscript>
+</main>
+<footer>Card Signer · for the dev build, which signs for a computer; the app on Google Play signs on the phone: <a href="index.html">how</a> · nothing you open here leaves this browser · <a href="privacy.html">Privacy</a></footer>
+
+<script src="link.js"></script>
+<script src="qr.js"></script>
+<script src="pdf-sign.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

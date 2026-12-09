@@ -182,9 +182,9 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent.createChooser(send, null))
     }
 
-    /** Debug builds: `adb shell am start -n dev.cardsigner/.MainActivity --es qr 'CARDSIGN1:…'` stands in for the camera. */
+    /** Dev debug builds: `adb shell am start -n io.github.hajoscher.cardsigner.dev/dev.cardsigner.MainActivity --es qr 'CARDSIGN1:…'` stands in for the camera. */
     private fun debugCode(intent: Intent?) {
-        if (!BuildConfig.DEBUG) return
+        if (!BuildConfig.DEBUG || !BuildConfig.COMPUTER_LINK) return
         val qr = intent?.getStringExtra("qr") ?: return
         intent.removeExtra("qr")
         if (flow.scanned(qr)) bluetoothReady()
