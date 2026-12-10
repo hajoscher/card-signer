@@ -16,6 +16,20 @@ nothing on a computer.
 
 The card code comes from Pluma.
 
+## Which cards
+
+Tested with Maltese residence cards. Maltese ID cards follow the same layout (the tender's sample
+code) but haven't been tested yet. Other ID cards may work if they have what the app uses:
+
+- PACE with the card access number (CAN), over NFC;
+- a PKCS#15 application at `3F00/5015`, with the signing key and its PIN found through the ODF,
+  and the signing certificate in `1FFF/5401`;
+- an RSA key that signs a SHA-256 hash with RSASSA-PSS (`MSE:SET` algorithm `EC`, then
+  `PSO:COMPUTE DIGITAL SIGNATURE`).
+
+Which other cards fit isn't known. If you try one, an issue saying which card and what happened is
+welcome; never include the CAN, a PIN or the certificate.
+
 ## For a website
 
 Nothing to add: offer the PDF for download and take the signed copy as an upload. On the phone,

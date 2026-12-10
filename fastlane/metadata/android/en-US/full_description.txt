@@ -27,4 +27,7 @@ Type 000000 as the card number: Card Signer signs with its built-in demo key ins
 • An Android phone with NFC (Android 12 or newer)
 • A Maltese ID card or residence card with its signature PIN
 
+<b>Which cards</b>
+Tested with Maltese residence cards. Maltese ID cards work the same way but haven't been tested yet. Other countries' ID cards may work too, but which ones isn't known yet.
+
 Card Signer is open source (EUPL-1.2). It is an independent app, not made by or affiliated with Identità or the Government of Malta.
