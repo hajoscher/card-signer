@@ -235,8 +235,8 @@
     <string name="change_which">Which PIN</string>
     <string name="change_sig">Signature PIN</string>
     <string name="change_sig_body">For signing documents.</string>
-    <string name="change_login">Login PIN</string>
-    <string name="change_login_body">For identifying yourself online.</string>
+    <string name="change_auth">Authentication PIN</string>
+    <string name="change_auth_body">For identifying yourself online.</string>
     <string name="change_now">The PIN now</string>
     <string name="change_letter">From the card\'s letter</string>
     <string name="change_letter_body">A new card\'s start PIN.</string>
@@ -244,12 +244,12 @@
     <string name="change_own_body">To replace your own PIN.</string>
     <string name="change_old_letter_title">Enter the PIN from the letter</string>
     <string name="change_old_letter_sig">The signature PIN in the letter that came with your card.</string>
-    <string name="change_old_letter_login">The login PIN in the letter that came with your card.</string>
+    <string name="change_old_letter_auth">The authentication PIN in the letter that came with your card.</string>
     <string name="change_old_own_sig">Enter your current signature PIN</string>
-    <string name="change_old_own_login">Enter your current login PIN</string>
+    <string name="change_old_own_auth">Enter your current authentication PIN</string>
     <string name="change_old_own_body">It goes to the card once, together with the new one.</string>
     <string name="change_new_sig">Choose your new signature PIN</string>
-    <string name="change_new_login">Choose your new login PIN</string>
+    <string name="change_new_auth">Choose your new authentication PIN</string>
     <!-- %1$d to %2$d: the lengths the card allows, e.g. 6 to 8. -->
     <string name="change_new_body">%1$d to %2$d digits. Not your birth date.</string>
     <string name="change_again_title">Type the new PIN again</string>
@@ -262,7 +262,7 @@
     <string name="change_tap_changed">PIN changed</string>
     <string name="change_done_title">PIN changed</string>
     <string name="change_done_sig">Your signature PIN is changed.</string>
-    <string name="change_done_login">Your login PIN is changed.</string>
+    <string name="change_done_auth">Your authentication PIN is changed.</string>
     <string name="change_done_body">Use the new one from now on.\n\n{app} kept neither PIN.</string>
     <string name="change_wrong_title">PIN not changed</string>
     <string name="change_wrong_letter">The card refused the PIN from the letter.</string>
@@ -271,10 +271,10 @@
         <item quantity="one">%d try left. Nothing was changed.</item>
         <item quantity="other">%d tries left. Nothing was changed.</item>
     </plurals>
-    <string name="change_check_letter">Check the letter: the signature PIN and the login PIN are different. After 3 wrong tries the card locks the PIN, and only the card issuer can unlock it.</string>
+    <string name="change_check_letter">Check the letter: the signature PIN and the authentication PIN are different. After 3 wrong tries the card locks the PIN, and only the card issuer can unlock it.</string>
     <string name="change_check_own">After 3 wrong tries the card locks the PIN, and only the card issuer can unlock it.</string>
     <string name="change_locked_sig">Signature PIN locked</string>
-    <string name="change_locked_login">Login PIN locked</string>
+    <string name="change_locked_auth">Authentication PIN locked</string>
     <string name="change_locked_body">After 3 wrong tries the card locked it. Only the office that issued your card (Identità in Malta) can unlock it or send a new PIN.</string>
     <string name="change_unsure_title">Not sure</string>
     <string name="change_unsure_body">{app} can\'t tell whether the card took the new PIN: the card moved during the change.\n\nNext time you use this PIN, try the new one first. If the card refuses it, the old one still works. Don\'t guess further: each wrong try counts.</string>

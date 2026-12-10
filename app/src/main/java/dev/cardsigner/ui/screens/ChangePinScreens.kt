@@ -49,7 +49,7 @@ fun ChangeChooseScreen(s: Stage.ChangeChoose, a: Actions) = ScreenColumn(backgro
     Card {
         Choice(L.s(R.string.change_sig), L.s(R.string.change_sig_body), selected = which == CardPin.SIGNATURE) { which = CardPin.SIGNATURE }
         HorizontalDivider(color = Pc.Line, modifier = Modifier.padding(horizontal = 12.dp))
-        Choice(L.s(R.string.change_login), L.s(R.string.change_login_body), selected = which == CardPin.AUTHENTICATION) { which = CardPin.AUTHENTICATION }
+        Choice(L.s(R.string.change_auth), L.s(R.string.change_auth_body), selected = which == CardPin.AUTHENTICATION) { which = CardPin.AUTHENTICATION }
     }
     Section(L.s(R.string.change_now))
     Card {
@@ -73,9 +73,9 @@ fun ChangeEntryScreen(s: Stage.ChangeEntry, a: Actions) = ScreenColumn {
     val range = if (s.kind == Entry.OLD) PinRules.CURRENT_RANGE else s.range
     NavBar(title, onBack = a.back) { StepOf(if (s.kind == Entry.OLD) 3 else 4, STEPS) }
     val (head, body) = when (s.kind) {
-        Entry.OLD -> if (s.fromLetter) L.s(R.string.change_old_letter_title) to L.s(if (sig) R.string.change_old_letter_sig else R.string.change_old_letter_login)
-            else L.s(if (sig) R.string.change_old_own_sig else R.string.change_old_own_login) to L.s(R.string.change_old_own_body)
-        Entry.NEW -> L.s(if (sig) R.string.change_new_sig else R.string.change_new_login) to L.s(R.string.change_new_body, s.range.first, s.range.last)
+        Entry.OLD -> if (s.fromLetter) L.s(R.string.change_old_letter_title) to L.s(if (sig) R.string.change_old_letter_sig else R.string.change_old_letter_auth)
+            else L.s(if (sig) R.string.change_old_own_sig else R.string.change_old_own_auth) to L.s(R.string.change_old_own_body)
+        Entry.NEW -> L.s(if (sig) R.string.change_new_sig else R.string.change_new_auth) to L.s(R.string.change_new_body, s.range.first, s.range.last)
         Entry.AGAIN -> L.s(R.string.change_again_title) to L.s(R.string.change_again_body)
     }
     Text(head, style = Type.Title.copy(fontSize = 18.sp), modifier = Modifier.padding(top = 6.dp))
@@ -118,7 +118,7 @@ fun ChangeTapScreen(s: Stage.ChangeTap, a: Actions) = ScreenColumn {
 @Composable
 fun ChangeDoneScreen(s: Stage.ChangeDone, a: Actions) = Message(
     PIcons.Check, Pc.Ok, L.s(R.string.change_done_title),
-    L.s(if (s.which == CardPin.SIGNATURE) R.string.change_done_sig else R.string.change_done_login) + "\n" + L.s(R.string.change_done_body),
+    L.s(if (s.which == CardPin.SIGNATURE) R.string.change_done_sig else R.string.change_done_auth) + "\n" + L.s(R.string.change_done_body),
     a, navTitle = title,
 ) { PBtn(L.s(R.string.common_done), a.back, Modifier.fillMaxWidth()) }
 
@@ -137,7 +137,7 @@ fun ChangeProblemScreen(s: Stage.ChangeProblem, a: Actions) {
             L.s(if (s.fromLetter) R.string.change_wrong_letter else R.string.change_wrong_own) + "\n" +
             L.p(R.plurals.change_tries_left, s.triesLeft, s.triesLeft) + "\n\n" +
             L.s(if (s.fromLetter) R.string.change_check_letter else R.string.change_check_own)
-        Kind.LOCKED -> L.s(if (sig) R.string.change_locked_sig else R.string.change_locked_login) to L.s(R.string.change_locked_body)
+        Kind.LOCKED -> L.s(if (sig) R.string.change_locked_sig else R.string.change_locked_auth) to L.s(R.string.change_locked_body)
         Kind.UNSURE -> L.s(R.string.change_unsure_title) to L.s(R.string.change_unsure_body)
         Kind.MOVED -> L.s(R.string.moved_title) to L.s(R.string.change_moved_body)
         Kind.NO_KEY -> L.s(R.string.change_no_key_title) to L.s(R.string.change_no_key_body)
