@@ -100,7 +100,6 @@ dependencies {
 
     // The ID card over NFC: PACE (JMRTD), then the signing commands (card/)
     implementation(libs.jmrtd)
-    implementation(libs.scuba.android)
     implementation(libs.bouncycastle.prov)
     implementation(libs.bouncycastle.util)
 
@@ -120,4 +119,72 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.robolectric)
+}
+
+// ── Licences (mocks L1–L3) ──
+// For each variant: the libraries it really contains, each matched to an entry of licences.json,
+// written with their versions to assets/licenses/libraries.json; the app's own licence (LICENSE)
+// goes along. A library that matches no entry fails the build, so the list can't go stale.
+
+abstract class LicencesTask : DefaultTask() {
+    @get:Input abstract val modules: ListProperty<String>
+    @get:InputFile abstract val catalogue: RegularFileProperty
+    @get:InputFile abstract val appLicence: RegularFileProperty
+    @get:Input abstract val appVersion: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun run() {
+        @Suppress("UNCHECKED_CAST")
+        val entries = (groovy.json.JsonSlurper().parse(catalogue.get().asFile) as Map<String, Any>)["entries"] as List<Map<String, Any>>
+        fun matches(pattern: String, module: String) =
+            Regex(pattern.split("*").joinToString(".*") { Regex.escape(it) }).matches(module)
+        val found = entries.associate { it["id"] as String to sortedSetOf<String>() }
+        val unmatched = mutableListOf<String>()
+        for (m in modules.get()) {
+            val (group, name, version) = m.split(":")
+            val entry = entries.firstOrNull { e -> (e["modules"] as? List<*>)?.any { matches(it as String, "$group:$name") } == true }
+            if (entry == null) unmatched += m else found.getValue(entry["id"] as String) += m
+        }
+        if (unmatched.isNotEmpty()) throw GradleException(
+            "Libraries without a licence entry in app/licences.json: ${unmatched.joinToString()}. Add them, with their licence text, before building.")
+        val out = entries.filter { it["font"] == true || found.getValue(it["id"] as String).isNotEmpty() }.map { e ->
+            val mods = found.getValue(e["id"] as String)
+            e.filterKeys { it != "modules" } + mapOf(
+                "versions" to mods.map { it.substringAfterLast(":") }.distinct(),
+                "members" to mods.toList(), // shown in L3 only for "list" entries; tools/lgpl-sources.sh reads the rest
+            )
+        }
+        val dir = outputDir.get().asFile.resolve("licenses").apply { mkdirs() }
+        dir.resolve("libraries.json").writeText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(
+            mapOf("app" to mapOf("version" to appVersion.get(), "licence" to "EUPL-1.2", "text" to "EUPL-1.2.txt",
+                "source" to "https://github.com/hajoscher/card-signer"), "entries" to out))))
+        appLicence.get().asFile.copyTo(dir.resolve("EUPL-1.2.txt"), overwrite = true)
+    }
+}
+
+/** group:name:version of every module a configuration resolves to (BOMs included: they match their group's entry). */
+fun modulesOf(c: Configuration): Provider<List<String>> = c.incoming.resolutionResult.rootComponent.map { root ->
+    val modules = sortedSetOf<String>()
+    val seen = HashSet<org.gradle.api.artifacts.component.ComponentIdentifier>()
+    val todo = ArrayDeque(listOf(root))
+    while (todo.isNotEmpty()) {
+        val component = todo.removeLast()
+        if (!seen.add(component.id)) continue
+        (component.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier)?.let { modules += "${it.group}:${it.module}:${it.version}" }
+        component.dependencies.filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>().forEach { todo += it.selected }
+    }
+    modules.toList()
+}
+
+androidComponents {
+    onVariants { variant ->
+        val task = tasks.register<LicencesTask>("${variant.name}Licences") {
+            modules.set(modulesOf(variant.runtimeConfiguration))
+            catalogue.set(layout.projectDirectory.file("licences.json"))
+            appLicence.set(rootProject.layout.projectDirectory.file("LICENSE"))
+            appVersion.set(variant.outputs.first().versionName.orElse(""))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(task, LicencesTask::outputDir)
+    }
 }

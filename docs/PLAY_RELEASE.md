@@ -30,13 +30,18 @@ PDFBox and Bouncy Castle load classes by name); check the download size Play sho
 5. **Store listing:** the texts from `fastlane/`, the icon, the feature graphic, 2–8 phone
    screenshots. Category: Tools. Contact e-mail (shown publicly): hdrescher@gmail.com, as in the
    privacy policy.
-6. **Closed test:** upload the bundle to a closed testing track and invite at least 12 testers
+6. **GitHub release** for every bundle that goes out, closed test included: tag `v<versionName>`
+   (e.g. `v1.0.0`) on the commit it was built from, and attach the LGPL libraries' sources,
+   `tools/lgpl-sources.sh` (after the bundle; it fills `build/lgpl-sources/`). The app's
+   Settings › Source code and licences points there ("GitHub, release 1.0.0"), so the release
+   must exist before testers install it.
+7. **Closed test:** upload the bundle to a closed testing track and invite at least 12 testers
    (Google accounts, by e-mail list or Google Group). They must stay opted in for **14 days in a
    row**; someone leaving restarts the count. Internal testing doesn't count. Testers need an
    Android phone with NFC; the demo key works without a card.
-7. **Apply for production** (Dashboard), answering Google's questions about the test. Review takes
+8. **Apply for production** (Dashboard), answering Google's questions about the test. Review takes
    a few days.
-8. **Production release**, then the same bundle stays the reference for F-Droid's reproducible build.
+9. **Production release**, then the same bundle stays the reference for F-Droid's reproducible build.
 
 ## App content: the answers
 

@@ -13,6 +13,11 @@ shown, so a scam page could get a qualified signature on a document the person n
 - The play app's only permission is NFC (the dev flavor adds camera, Bluetooth advertise and
   connect). **No INTERNET, no Google Play services.** A new permission or dependency is a
   product decision: ask first.
+- Every library in a build needs an entry in `app/licences.json` (its licence text in
+  `app/src/main/assets/licenses`, what it does in `lib_<id>`); the `<variant>Licences` task fails
+  the build otherwise. Settings › Source code and licences shows them (mocks L1–L3). LGPL ones
+  must have a sources jar on Maven Central (`tools/lgpl-sources.sh`, attached to each GitHub
+  release), or their source attached by hand.
 - `web/privacy.html`, the Play texts in `fastlane/` and `README.md` promise this. Anything that
   would make one of them untrue needs the user's decision, and then all three change together.
 - `web/` holds only the privacy policy (Play needs its URL; GitHub Pages publishes `web/`).

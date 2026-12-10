@@ -3,7 +3,6 @@ package dev.cardsigner.card
 import android.nfc.Tag
 import android.nfc.tech.IsoDep
 import net.sf.scuba.smartcards.CommandAPDU
-import net.sf.scuba.smartcards.IsoDepCardService
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.asn1.ASN1InputStream
 import org.bouncycastle.asn1.ASN1OctetString
@@ -59,7 +58,7 @@ class CardSigner {
         require(pins.isNotEmpty() && pins.all { pin -> pin.size in 6..8 && pin.all { it in '0'..'9' } }) { "The signature PIN has 6 to 8 digits" }
         val isoDep = IsoDep.get(tag) ?: throw CardReadError.NotSupported("not ISO 14443-4")
         isoDep.timeout = 15_000
-        val cardService = IsoDepCardService(isoDep)
+        val cardService = NfcCardService(isoDep)
         try {
             cardService.open()
             var service = newService(cardService)
@@ -157,7 +156,7 @@ class CardSigner {
     fun changePins(tag: Tag, can: String, changes: List<PinChange>, onStep: (CardPin?) -> Unit) {
         val isoDep = IsoDep.get(tag) ?: throw CardReadError.NotSupported("not ISO 14443-4")
         isoDep.timeout = 15_000
-        val cardService = IsoDepCardService(isoDep)
+        val cardService = NfcCardService(isoDep)
         try {
             cardService.open()
             var service = newService(cardService)
@@ -305,7 +304,7 @@ class CardSigner {
     }
 
     /** An error answer ends the card's secure messaging: start again with a new PACE. */
-    private fun freshSession(cardService: IsoDepCardService, can: String, paceInfos: List<org.jmrtd.lds.PACEInfo>): PassportService {
+    private fun freshSession(cardService: NfcCardService, can: String, paceInfos: List<org.jmrtd.lds.PACEInfo>): PassportService {
         runCatching { cardService.transmit(CommandAPDU(0x00, 0xA4, 0x00, 0x0C, byteArrayOf(0x3F, 0x00))) }
         return newService(cardService).also { doPace(it, can, paceInfos) }
     }

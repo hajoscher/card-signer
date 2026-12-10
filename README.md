@@ -63,6 +63,8 @@ pyHanko, the page's tests also validate the signed PDFs.
 Pull requests are not accepted for now (no contributor licence agreement yet); issues are
 welcome. See `CONTRIBUTING.md`.
 
-Licence: EUPL-1.2. The font, Atkinson Hyperlegible Next (`app/src/main/res/font`), is under the
-SIL Open Font License 1.1: `app/src/main/assets/licenses/atkinson-hyperlegible-next-OFL.txt`,
-which ships in the app with it.
+Licence: EUPL-1.2. The libraries and fonts the app contains, with their licences, are in
+`app/licences.json` and the texts in `app/src/main/assets/licenses`; the app shows them in
+Settings › Source code and licences. The build fails if a library has no entry there. The LGPL
+libraries' sources (JMRTD, SCUBA, cert-cvc) are attached to each GitHub release
+(`tools/lgpl-sources.sh`).

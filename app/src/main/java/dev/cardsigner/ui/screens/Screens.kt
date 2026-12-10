@@ -81,6 +81,8 @@ class Actions(
     val pickPdf: () -> Unit,
     val settings: () -> Unit,
     val pinSetting: () -> Unit,
+    val licences: () -> Unit,
+    val licence: (String) -> Unit,
     val back: () -> Unit,
     val close: () -> Unit,
     val accept: () -> Unit,
@@ -497,7 +499,7 @@ fun SettingsScreen(settings: Settings, recentCount: Int, a: Actions) = ScreenCol
         Card {
             Row1(L.s(R.string.settings_recent), L.s(R.string.settings_clear), action = recentCount > 0, onClick = if (recentCount > 0) a.clearRecent else null)
             HorizontalDivider(color = Pc.Line)
-            Row1(L.s(R.string.settings_licence), "EUPL-1.2")
+            Row1(L.s(R.string.settings_licence), "EUPL-1.2 ›", onClick = a.licences)
         }
     }
 }

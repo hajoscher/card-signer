@@ -6,7 +6,6 @@ composeBom = "2026.11.01"
 activityCompose = "1.12.0"
 lifecycle = "2.11.1"
 jmrtd = "0.8.1"
-scuba = "0.0.26"
 bouncycastle = "1.86"
 camerax = "1.7.0"
 zxing = "3.5.4"
@@ -23,7 +22,6 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-lifecycle-runtime = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 jmrtd = { group = "org.jmrtd", name = "jmrtd", version.ref = "jmrtd" }
-scuba-android = { group = "net.sf.scuba", name = "scuba-sc-android", version.ref = "scuba" }
 bouncycastle-prov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
 bouncycastle-util = { group = "org.bouncycastle", name = "bcutil-jdk18on", version.ref = "bouncycastle" } # JMRTD asks for 1.80
 bouncycastle-pkix = { group = "org.bouncycastle", name = "bcpkix-jdk18on", version.ref = "bouncycastle" } # the CMS of a PDF signature

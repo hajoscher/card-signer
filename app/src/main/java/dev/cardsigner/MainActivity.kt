@@ -24,6 +24,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.cardsigner.i18n.L
 import dev.cardsigner.ui.screens.Actions
+import dev.cardsigner.ui.screens.LicenceScreen
+import dev.cardsigner.ui.screens.LicencesScreen
 import dev.cardsigner.ui.screens.BluetoothDeniedScreen
 import dev.cardsigner.ui.screens.BluetoothOffScreen
 import dev.cardsigner.ui.screens.CanScreen
@@ -76,6 +78,8 @@ class MainActivity : ComponentActivity() {
             pickPdf = { pickPdf.launch(arrayOf("application/pdf")) },
             settings = flow::openSettings,
             pinSetting = flow::openPinSetting,
+            licences = flow::openLicences,
+            licence = flow::openLicence,
             back = flow::back,
             close = flow::close,
             accept = flow::accept,
@@ -126,6 +130,8 @@ class MainActivity : ComponentActivity() {
                     }
                     is Stage.Done -> DoneScreen(s, a)
                     is Stage.Problem -> ProblemScreen(s, a)
+                    Stage.Licences -> LicencesScreen(a)
+                    is Stage.Licence -> LicenceScreen(s.id, a)
                     Stage.Settings -> { changes; SettingsScreen(flow.settings, flow.settings.recent().size, a) }
                     Stage.PinSetting -> PinSettingScreen(pinOnce, a)
                     is Stage.ChangeChoose -> ChangeChooseScreen(s, a)

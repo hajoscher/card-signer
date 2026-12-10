@@ -75,6 +75,10 @@ sealed interface Stage {
     data class Signed(val name: String, val pages: Int, val qualified: Boolean, val signer: String, val issuer: String, val time: Long, val demo: Boolean) : Stage
     data object Settings : Stage
     data object PinSetting : Stage
+    /** L2: the app's licence and its libraries'. */
+    data object Licences : Stage
+    /** L3: one entry of L2 ("app" for Card Signer itself). */
+    data class Licence(val id: String) : Stage
 
     // Changing a PIN (mocks P1–P7). [ChangeChoose]'s answers only set the words of the next screens.
     data class ChangeChoose(val which: CardPin = CardPin.SIGNATURE, val fromLetter: Boolean = true) : Stage
@@ -147,6 +151,8 @@ class SignerFlow(private val app: Context) {
     /** Only the dev build signs for a computer (see app/build.gradle.kts). */
     fun scan() { if (BuildConfig.COMPUTER_LINK) stage = Stage.Scan() }
     fun openSettings() { stage = Stage.Settings }
+    fun openLicences() { stage = Stage.Licences }
+    fun openLicence(id: String) { stage = Stage.Licence(id) }
     fun openPinSetting() { stage = Stage.PinSetting }
 
     /** A code from the camera (or adb in debug builds). True if it is a Card Signer code. */
@@ -679,7 +685,8 @@ class SignerFlow(private val app: Context) {
     fun back() {
         when (val s = stage) {
             is Stage.Scan, Stage.Settings, is Stage.NotFound, Stage.BluetoothOff, Stage.BluetoothDenied -> { endSession(); stage = Stage.Home }
-            Stage.PinSetting -> stage = Stage.Settings
+            Stage.PinSetting, Stage.Licences -> stage = Stage.Settings
+            is Stage.Licence -> stage = Stage.Licences
             is Stage.ChangeChoose -> endChange()
             is Stage.ChangeCan -> { clearSecrets(); stage = change }
             is Stage.ChangeEntry -> when (s.kind) {

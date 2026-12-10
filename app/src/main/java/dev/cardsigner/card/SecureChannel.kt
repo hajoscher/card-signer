@@ -3,7 +3,6 @@ package dev.cardsigner.card
 import android.nfc.TagLostException
 import net.sf.scuba.smartcards.CardServiceException
 import net.sf.scuba.smartcards.CommandAPDU
-import net.sf.scuba.smartcards.IsoDepCardService
 import net.sf.scuba.smartcards.ResponseAPDU
 import org.jmrtd.PACEKeySpec
 import org.jmrtd.PassportService
@@ -16,7 +15,7 @@ import java.io.IOException
  * card and signing with it (CardSigner). From Pluma (ewallet), unchanged but for the error texts.
  */
 
-internal fun newService(cardService: IsoDepCardService) = PassportService(
+internal fun newService(cardService: NfcCardService) = PassportService(
     cardService,
     PassportService.NORMAL_MAX_TRANCEIVE_LENGTH,
     PassportService.DEFAULT_MAX_BLOCKSIZE,
@@ -91,7 +90,7 @@ internal fun derLength(bytes: ByteArray): Int {
     return 2 + n + len
 }
 
-internal fun isConnectionLost(e: Throwable, cardService: IsoDepCardService): Boolean {
+internal fun isConnectionLost(e: Throwable, cardService: NfcCardService): Boolean {
     var t: Throwable? = e
     while (t != null) {
         if (t is TagLostException) return true
