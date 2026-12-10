@@ -12,7 +12,7 @@ steps. For a personal developer account made after November 2023.
 | The bundle | `./gradlew :app:bundlePlayRelease` → `app/build/outputs/bundle/playRelease/app-play-release.aab`. Only the `play` flavor: **never upload `dev`** (it signs a computer's hashes, which the phone can't show) |
 | Store texts | `fastlane/metadata/android/en-US/` (title, short and full description, changelogs by versionCode); F-Droid reads the same folder |
 | Graphics | `fastlane/metadata/android/en-US/images/`: `icon.png` 512 × 512, `featureGraphic.png` 1024 × 500, `phoneScreenshots/` |
-| Privacy policy | `web/privacy.html` |
+| Privacy policy | `web/privacy.html`, published at https://hajoscher.github.io/card-signer/privacy.html |
 
 Release builds have no logging and no debug hooks: both are behind `BuildConfig.DEBUG`. They do
 have the demo key (`app/src/main/assets`, made by `tools/make-demo-key.sh`): CAN 000000 signs with
@@ -22,7 +22,8 @@ PDFBox and Bouncy Castle load classes by name); check the download size Play sho
 ## Steps
 
 1. **Upload key:** `tools/make-upload-key.sh`, then back up the `.jks` file and its password.
-2. **Publish the privacy policy** (GitHub Pages from `web/`, which holds only `privacy.html`). The privacy URL goes
+2. **Publish the privacy policy:** done. GitHub Pages publishes `web/` (only `privacy.html`) with
+   `.github/workflows/pages.yml` on every push that changes it. The privacy URL goes
    into Play Console; the store listing's website field gets the repository's address.
 3. **Create the app** in Play Console: name "Card Signer", default language English (United
    Kingdom or United States), app, free. Use Play App Signing (the default).
@@ -45,7 +46,7 @@ PDFBox and Bouncy Castle load classes by name); check the download size Play sho
 
 ## App content: the answers
 
-- **Privacy policy:** the URL of `web/privacy.html`.
+- **Privacy policy:** https://hajoscher.github.io/card-signer/privacy.html
 - **Ads:** no ads.
 - **App access:** "All or some functionality is restricted". Instructions for the reviewer:
   > Card Signer signs PDFs with a Maltese ID card. Without one, use the demo key:
@@ -93,4 +94,4 @@ PDFBox and Bouncy Castle load classes by name); check the download size Play sho
 
 ## Still to do before the first upload
 
-- The public repository and GitHub Pages
+- The GitHub release `v1.0.0` with the LGPL sources (step 6), from the commit the bundle is built from

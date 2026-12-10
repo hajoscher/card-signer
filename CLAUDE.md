@@ -20,7 +20,8 @@ shown, so a scam page could get a qualified signature on a document the person n
   release), or their source attached by hand.
 - `web/privacy.html`, the Play texts in `fastlane/` and `README.md` promise this. Anything that
   would make one of them untrue needs the user's decision, and then all three change together.
-- `web/` holds only the privacy policy (Play needs its URL; GitHub Pages publishes `web/`).
+- `web/` holds only the privacy policy (Play needs its URL; `.github/workflows/pages.yml` publishes `web/` to
+  https://hajoscher.github.io/card-signer/privacy.html).
   Nothing else goes there: the dev flavor's page, `dev/web/computer.html`, is never published.
   It has no server and makes no requests: the PDF stays in the browser, pdf.js is vendored
   (`dev/web/vendor/pdfjs`), and the page must work opened as a file (classic scripts).
