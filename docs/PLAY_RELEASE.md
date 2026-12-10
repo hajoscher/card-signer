@@ -76,16 +76,16 @@ PDFBox and Bouncy Castle load classes by name); check the download size Play sho
 - Title "Card Signer" (30 characters at most); the short description is 80 at most.
 - Don't use the Maltese government's or Identità's logos or card images that look official; a
   card in screenshots should be the demo, not a real card.
-- Screenshots (`phoneScreenshots/`, upload in this order), **to retake** for signing on the
-  phone: Home with Recent, a PDF with the stamp (pages seen), a form already signed, a refused
-  PDF, the card number (with the demo hint), the PIN, "Hold your card", Signed (demo). Fictional
-  PDFs and the demo key; for "Hold your card" a made-up card number and no card near.
+- Screenshots (`phoneScreenshots/`, upload in this order; taken 10 Dec 2026 on the S22, play
+  debug build): Home with Recent, a PDF with the stamp (all pages seen), a form already signed
+  (its own signature field), a refused PDF (a script), the card number (with the demo hint), the
+  PIN, "Hold your card", Signed (demo). Fictional PDFs ("Tenancy agreement (sample)", "Club
+  membership form (sample)" with its first field demo-signed in the app, "Offer with a script
+  (sample)") and the demo key; for "Hold your card" a made-up card number and no card near.
   Notifications cleared; the status bar kept, the navigation bar cut off, 9 px of white either
   side to make 1098 × 2196 (Play allows at most 2:1); Samsung's edge-panel handle painted over.
-  The present files (8 Dec 2026) show signing for a computer and must not be uploaded.
 - Maltese texts (`mt-MT`) after the native-speaker review, as for Pluma.
 
 ## Still to do before the first upload
 
 - The public repository and GitHub Pages
-- The screenshots above, retaken
