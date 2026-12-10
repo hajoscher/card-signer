@@ -22,7 +22,7 @@ PDFBox and Bouncy Castle load classes by name); check the download size Play sho
 ## Steps
 
 1. **Upload key:** `tools/make-upload-key.sh`, then back up the `.jks` file and its password.
-2. **Publish the privacy policy** (GitHub Pages from `web/`, which also serves `computer.html` for the dev build). The privacy URL goes
+2. **Publish the privacy policy** (GitHub Pages from `web/`, which holds only `privacy.html`). The privacy URL goes
    into Play Console; the store listing's website field gets the repository's address.
 3. **Create the app** in Play Console: name "Card Signer", default language English (United
    Kingdom or United States), app, free. Use Play App Signing (the default).

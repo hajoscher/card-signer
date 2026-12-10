@@ -1,4 +1,4 @@
-// node --test web/tests/*.test.js — qr.js against segno (qr_segno_cases.json: text, version, mask, matrix).
+// node --test dev/web/tests/*.test.js — qr.js against segno (qr_segno_cases.json: text, version, mask, matrix).
 //
 // segno pads one zero byte more than the standard asks when the data ends on a byte boundary
 // (always, in byte mode), so the data modules differ while both codes are valid. So: the

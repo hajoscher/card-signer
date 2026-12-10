@@ -13,7 +13,7 @@ from pyhanko_certvalidator.registry import SimpleCertificateStore
 from asn1crypto import x509, keys
 
 logging.disable(logging.CRITICAL)
-ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../app/src/main/assets")
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../app/src/main/assets")
 with open(os.path.join(ASSETS, "demo_signer.crt"), "rb") as f:
     cert = x509.Certificate.load(f.read())
 with open(os.path.join(ASSETS, "demo_signer.pk8"), "rb") as f:

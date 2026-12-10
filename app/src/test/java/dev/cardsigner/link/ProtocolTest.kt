@@ -16,7 +16,7 @@ import java.util.Base64
 
 /**
  * The phone's side against the computer's: the protocol's fixed values
- * (src/test/resources/phone_link_vectors.json, also used by web/tests), and the phone's rules.
+ * (src/test/resources/phone_link_vectors.json, also used by dev/web/tests), and the phone's rules.
  */
 class ProtocolTest {
     private val v = JSONObject(javaClass.getResource("/phone_link_vectors.json")!!.readText())

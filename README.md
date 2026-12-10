@@ -42,7 +42,7 @@ opens it in the browser, and the same steps follow. Card Signer never talks to y
 | Flavor | What | Application ID |
 |---|---|---|
 | `play` | The app above: what Google Play gets | `io.github.hajoscher.cardsigner` |
-| `dev` | Adds signing for a computer: the phone scans the computer's QR code and sends signatures of the hashes it gets over Bluetooth LE (`docs/PROTOCOL.md`, the page `web/computer.html`). Camera and Bluetooth permissions. | `…cardsigner.dev` |
+| `dev` | Adds signing for a computer: the phone scans the computer's QR code and sends signatures of the hashes it gets over Bluetooth LE (`docs/PROTOCOL.md`, the page `dev/web/computer.html`, opened as a file). Camera and Bluetooth permissions. | `…cardsigner.dev` |
 
 The dev build is for tests with a computer program you trust. It never goes to Play: the phone
 can't show what a hash is of, so any web page could have the card sign a document the person
@@ -53,10 +53,10 @@ never saw.
 ```sh
 ./gradlew :app:testPlayDebugUnitTest :app:testDevDebugUnitTest
 ./gradlew :app:assemblePlayDebug      # or assembleDevDebug
-node --test web/tests/*.test.js       # computer.html: protocol, QR code, PDF signing
+node --test dev/web/tests/*.test.js   # computer.html: protocol, QR code, PDF signing
 ```
 
-`phone_link_vectors.json` (in `app/src/test/resources` and `web/tests`) holds the protocol's
+`phone_link_vectors.json` (in `app/src/test/resources` and `dev/web/tests`) holds the protocol's
 fixed test values: both sides must produce them. With `CHECK_PYTHON` set to a Python that has
 pyHanko, the page's tests also validate the signed PDFs.
 

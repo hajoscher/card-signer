@@ -1,4 +1,4 @@
-// node --test web/tests/*.test.js — signs the PDFs in fixtures/ with the debug test key, the way
+// node --test dev/web/tests/*.test.js — signs the PDFs in fixtures/ with the debug test key, the way
 // the card does it (RSASSA-PSS from a hash), and writes them to $CARD_SIGNER_OUT (default: a temp
 // folder). With CHECK_PYTHON set to a Python that has pyHanko, check_signed.py validates them.
 const test = require('node:test');
@@ -10,7 +10,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const P = require('../pdf-sign.js');
 
-const ASSETS = path.join(__dirname, '../../app/src/main/assets');
+const ASSETS = path.join(__dirname, '../../../app/src/main/assets');
 const certificate = new Uint8Array(fs.readFileSync(path.join(ASSETS, 'demo_signer.crt')));
 const key = crypto.createPrivateKey({ key: fs.readFileSync(path.join(ASSETS, 'demo_signer.pk8')), format: 'der', type: 'pkcs8' });
 const OUT = process.env.CARD_SIGNER_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'card-signer-web-'));

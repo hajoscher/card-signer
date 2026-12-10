@@ -23,7 +23,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /*
- * The Card Signer protocol, the phone's side (docs/PROTOCOL.md; a computer's side is web/link.js).
+ * The Card Signer protocol, the phone's side (docs/PROTOCOL.md; a computer's side is dev/web/link.js).
  * Both are tested against the same fixed values (phone_link_vectors.json).
  *
  * No Bluetooth here: bytes in, bytes out. Nothing secret is logged.

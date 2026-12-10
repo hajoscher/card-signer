@@ -1,4 +1,4 @@
-// node --test web/tests — link.js against the protocol's shared test values, and a fake phone.
+// node --test dev/web/tests — link.js against the protocol's shared test values, and a fake phone.
 const test = require('node:test');
 const assert = require('node:assert');
 const L = require('../link.js');

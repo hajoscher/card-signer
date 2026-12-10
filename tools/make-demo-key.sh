@@ -14,4 +14,4 @@ openssl req -new -x509 -key "$tmp/key.pem" -sha256 -days 3650 -set_serial 0x$(op
   -subj "/CN=Card Signer demo key (not a real signature)/O=Card Signer demo" \
   -addext "basicConstraints=critical,CA:FALSE" -addext "keyUsage=critical,digitalSignature,nonRepudiation" \
   -outform DER -out demo_signer.crt
-echo "demo_signer.crt SHA-256 (for web/app.js): $(openssl dgst -sha256 -r demo_signer.crt | cut -d' ' -f1)"
+echo "demo_signer.crt SHA-256 (for dev/web/app.js): $(openssl dgst -sha256 -r demo_signer.crt | cut -d' ' -f1)"

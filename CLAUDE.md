@@ -3,7 +3,7 @@
 What it is: see `README.md`. The phone signs a PDF it shows, with the ID card over NFC (`pdf/`).
 
 Two flavors: `play` (Google Play: PDFs on the phone, NFC only) and `dev` (adds signing for a
-computer: QR code, Bluetooth LE, `docs/PROTOCOL.md`, `web/computer.html`). Bluetooth and camera
+computer: QR code, Bluetooth LE, `docs/PROTOCOL.md`, `dev/web/computer.html`). Bluetooth and camera
 code lives in `app/src/dev`, with stand-ins in `app/src/play`; shared code checks
 `BuildConfig.COMPUTER_LINK`. **The dev flavor never goes to Play**: a computer's hashes can't be
 shown, so a scam page could get a qualified signature on a document the person never saw.
@@ -15,9 +15,10 @@ shown, so a scam page could get a qualified signature on a document the person n
   product decision: ask first.
 - `web/privacy.html`, the Play texts in `fastlane/` and `README.md` promise this. Anything that
   would make one of them untrue needs the user's decision, and then all three change together.
-- `web/` holds the privacy policy (Play needs its URL) and `computer.html` (dev flavor), which
-  has no server and makes no requests: the PDF stays in the browser, pdf.js is vendored
-  (`web/vendor/pdfjs`), and the page must still work opened as a file (classic scripts).
+- `web/` holds only the privacy policy (Play needs its URL; GitHub Pages publishes `web/`).
+  Nothing else goes there: the dev flavor's page, `dev/web/computer.html`, is never published.
+  It has no server and makes no requests: the PDF stays in the browser, pdf.js is vendored
+  (`dev/web/vendor/pdfjs`), and the page must work opened as a file (classic scripts).
 
 ## What you see is what you sign
 
@@ -28,7 +29,7 @@ shown, so a scam page could get a qualified signature on a document the person n
 ## Protocol
 
 - `docs/PROTOCOL.md` is the reference. `phone_link_vectors.json` exists twice
-  (`app/src/test/resources`, `web/tests`): keep both copies identical, and change the app, the
+  (`app/src/test/resources`, `dev/web/tests`): keep both copies identical, and change the app, the
   page and both test suites together.
 
 ## Card and signing
@@ -52,7 +53,7 @@ shown, so a scam page could get a qualified signature on a document the person n
 ```sh
 ./gradlew :app:testPlayDebugUnitTest :app:testDevDebugUnitTest
 ./gradlew :app:assemblePlayDebug        # or assembleDevDebug
-node --test web/tests/*.test.js     # CHECK_PYTHON=<python with pyHanko> also validates signed PDFs
+node --test dev/web/tests/*.test.js # CHECK_PYTHON=<python with pyHanko> also validates signed PDFs
 ```
 
 Release steps: `docs/PLAY_RELEASE.md`. The upload key and `keystore.properties` never go in git.

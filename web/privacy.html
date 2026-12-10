@@ -35,7 +35,7 @@
 <h2>Demo signatures</h2>
   <p>With the demo card number 000000 the app signs with a demo key built into it. Nothing about you is involved.</p>
 <h2>The dev build</h2>
-<p>A separate build for testing, not on Google Play, can also sign for a computer: it scans a QR code with the camera and talks to that computer over Bluetooth, encrypted with a key from the code. The computer gets the signature certificate and the signatures; the CAN and the PIN still go only to the card. Its page, <a href="computer.html">computer.html</a>, signs the PDF in the browser: it makes no network requests and has no server behind it.</p>
+<p>A separate build for testing, not on Google Play, can also sign for a computer: it scans a QR code with the camera and talks to that computer over Bluetooth, encrypted with a key from the code. The computer gets the signature certificate and the signatures; the CAN and the PIN still go only to the card. Its page, <a href="https://github.com/hajoscher/card-signer/tree/master/dev/web">dev/web/computer.html</a> in the source code, is opened from your own computer and signs the PDF in the browser: it makes no network requests and has no server behind it, and it is not published on the web.</p>
 
   <h2>Changes and contact</h2>
   <p>If this changes, the new version will be here, with its date. Card Signer is open source (EUPL-1.2), so what it does can be checked in its code. Questions: <a href="mailto:hdrescher@gmail.com">hdrescher@gmail.com</a>.</p>
