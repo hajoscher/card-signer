@@ -63,4 +63,6 @@ pyHanko, the page's tests also validate the signed PDFs.
 Pull requests are not accepted for now (no contributor licence agreement yet); issues are
 welcome. See `CONTRIBUTING.md`.
 
-Licence: EUPL-1.2.
+Licence: EUPL-1.2. The font, Atkinson Hyperlegible Next (`app/src/main/res/font`), is under the
+SIL Open Font License 1.1: `app/src/main/assets/licenses/atkinson-hyperlegible-next-OFL.txt`,
+which ships in the app with it.
